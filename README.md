@@ -15,8 +15,9 @@ Try it with the samples: set Finance to `sample-finance.json`'s full address, e.
 Apps on the same github.io account can publish their own summaries with `myspace-summary.js` (see the comment at the top of that file).
 
 ## Look
-Hero photo, tile backgrounds and avatar are in `img/` (web-sized WebP). Heading font is Playfair Display, loaded from Google Fonts
-and cached for offline use after the first visit; a similar serif is used until it loads.
+Hero photo, tile backgrounds and avatar are in `img/` (web-sized WebP). Heading font is Outfit (a clean sans-serif), loaded from Google Fonts
+and cached for offline use after the first visit; the system sans-serif is used until it loads. To try another, change the family in the
+Google Fonts <link> and the --display variable at the top of the stylesheet.
 Each tile can pick a background (None, Gold lines, Cinema, Coast) and an accent colour in its edit dialog.
 
 ## Opening apps inside the dashboard

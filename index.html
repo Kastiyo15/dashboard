@@ -16,13 +16,13 @@
 <link rel="preload" as="image" href="img/coast.webp">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&display=swap">
 <style>
 :root{
   --bg:#0a1b13; --side:#0c1c16; --deep:#071d13; --field:#08150e;
   --ink:#f3ecda; --sub:#a8b4a5; --line:#24382c; --gold-line:rgba(236,197,126,.24);
   --gold:#ecc57e; --gold-hi:#f6c373;
-  --serif:"Playfair Display","Bodoni MT",Didot,"Iowan Old Style","Palatino Linotype",Georgia,serif;
+  --display:"Outfit",system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   --radius:18px; color-scheme:dark;
 }
@@ -39,7 +39,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 /* ---------- shell + sidebar ---------- */
 .shell{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh;min-height:100dvh}
 aside{position:sticky;top:0;height:100vh;height:100dvh;background:linear-gradient(180deg,#0c1d16,#0a1b15);border-right:1px solid var(--line);padding:30px 16px 22px;display:flex;flex-direction:column;gap:34px;overflow:auto}
-.brand{font-family:var(--serif);font-size:30px;font-weight:500;color:var(--gold);letter-spacing:-.3px;padding-left:10px}
+.brand{font-family:var(--display);font-size:30px;font-weight:500;color:var(--gold);letter-spacing:-.3px;padding-left:10px}
 .navitem{display:flex;align-items:center;gap:14px;width:100%;padding:12px 14px;margin:5px 0;border:1px solid transparent;border-radius:12px;background:none;color:var(--ink);text-align:left;text-decoration:none;font-size:15px;opacity:.88}
 .navitem svg{color:var(--sub)}
 .navitem:hover{background:rgba(236,197,126,.07);opacity:1}
@@ -57,9 +57,9 @@ aside{position:sticky;top:0;height:100vh;height:100dvh;background:linear-gradien
   background-size:cover;background-position:center 38%}
 .hero-inner{position:relative;max-width:1240px;margin:0 auto;padding:44px 44px 36px;display:flex;justify-content:space-between;align-items:flex-start;gap:28px}
 .hero-main{min-width:0}
-.hero h1{font-family:var(--serif);font-size:clamp(30px,3.6vw,46px);line-height:1.1;font-weight:600;letter-spacing:-.4px;text-shadow:0 2px 18px rgba(0,0,0,.5)}
+.hero h1{font-family:var(--display);font-size:clamp(30px,3.6vw,46px);line-height:1.1;font-weight:600;letter-spacing:-.8px;text-shadow:0 2px 18px rgba(0,0,0,.5)}
 .hero-date{font-size:clamp(15px,1.5vw,20px);margin-top:6px;opacity:.92;text-shadow:0 1px 10px rgba(0,0,0,.5)}
-.time{font-family:var(--serif);font-size:clamp(84px,11vw,136px);line-height:.98;font-weight:500;letter-spacing:-2px;color:var(--gold);margin-top:16px;font-variant-numeric:lining-nums tabular-nums;text-shadow:0 2px 28px rgba(0,0,0,.5)}
+.time{font-family:var(--display);font-size:clamp(84px,11vw,136px);line-height:.98;font-weight:300;letter-spacing:-4px;color:var(--gold);margin-top:16px;font-variant-numeric:lining-nums tabular-nums;text-shadow:0 2px 28px rgba(0,0,0,.5)}
 .where{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:17px;text-shadow:0 1px 10px rgba(0,0,0,.6)}
 .where svg{width:18px;height:18px;color:var(--gold)}
 .glassbtn{position:absolute;top:16px;right:18px;z-index:2;width:42px;height:42px;display:grid;place-items:center;border-radius:12px;background:rgba(8,22,14,.55);border:1px solid var(--gold-line);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
@@ -69,7 +69,7 @@ aside{position:sticky;top:0;height:100vh;height:100dvh;background:linear-gradien
 .loc-btn:hover{color:var(--gold)}
 .wx-row{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:8px}
 .wx-ico svg{width:56px;height:56px;stroke-width:1.3;color:var(--gold-hi)}
-.temp{font-family:var(--serif);font-size:76px;line-height:1;font-weight:500;letter-spacing:-2px}
+.temp{font-family:var(--display);font-size:76px;line-height:1;font-weight:300;letter-spacing:-3px}
 .cond{font-size:19px;margin-top:6px}
 .wx-extra{font-size:13px;opacity:.82;margin-top:6px}
 .wx-msg{padding:10px 0;color:var(--sub);font-size:14px}
@@ -94,7 +94,7 @@ aside{position:sticky;top:0;height:100vh;height:100dvh;background:linear-gradien
 
 /* ---------- apps ---------- */
 .sectionhead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:34px 0 16px}
-.sectionhead h2{font-family:var(--serif);font-size:clamp(30px,3vw,38px);font-weight:500;letter-spacing:-.4px}
+.sectionhead h2{font-family:var(--display);font-size:clamp(30px,3vw,38px);font-weight:500;letter-spacing:-.4px}
 .sectionhead .acts{display:flex;align-items:center;gap:6px}
 .textbtn{display:inline-flex;align-items:center;gap:9px;padding:9px 12px;border:1px solid transparent;border-radius:10px;background:none;font-size:16px;color:var(--sub)}
 .textbtn:hover{color:var(--ink);background:rgba(255,255,255,.05)}
@@ -114,7 +114,7 @@ aside{position:sticky;top:0;height:100vh;height:100dvh;background:linear-gradien
 .tile-head{display:flex;align-items:center;gap:14px}
 .tile-icon{display:grid;place-items:center;flex:none}
 .tile-icon svg{width:36px;height:36px;stroke-width:1.4}
-.tile h3{font-family:var(--serif);font-size:clamp(24px,2.3vw,30px);font-weight:500;letter-spacing:-.3px;line-height:1.15;overflow-wrap:anywhere;min-width:0}
+.tile h3{font-family:var(--display);font-size:clamp(24px,2.3vw,30px);font-weight:500;letter-spacing:-.3px;line-height:1.15;overflow-wrap:anywhere;min-width:0}
 .tile-go{margin-left:auto;display:flex;align-items:center;color:var(--sub);font-size:13px;flex:none}
 .tile-go svg{width:20px;height:20px}
 .tile:hover .tile-go{color:var(--gold)}
@@ -132,7 +132,7 @@ aside{position:sticky;top:0;height:100vh;height:100dvh;background:linear-gradien
 .tile-live{display:flex;flex-direction:column;gap:16px;margin-top:4px}
 .live-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
 .live-label{font-size:16px}
-.live-value{font-family:var(--serif);font-size:clamp(46px,5vw,66px);font-weight:500;line-height:1.05;letter-spacing:-1.5px;color:#f5d28f;margin-top:6px;overflow-wrap:anywhere}
+.live-value{font-family:var(--display);font-size:clamp(46px,5vw,66px);font-weight:400;line-height:1.05;letter-spacing:-2px;color:#f5d28f;margin-top:6px;overflow-wrap:anywhere}
 .spark-wrap{position:relative;flex:1;min-width:120px;max-width:56%;height:104px;margin:0 10px 6px auto}
 .spark{width:100%;height:100%;display:block;overflow:visible}
 .spark-dot{position:absolute;width:11px;height:11px;border-radius:50%;background:var(--gold-hi);box-shadow:0 0 0 4px rgba(246,195,115,.22);transform:translate(-50%,-50%)}
@@ -144,11 +144,11 @@ aside{position:sticky;top:0;height:100vh;height:100dvh;background:linear-gradien
 .live-stats{display:flex;gap:0}
 .live-stat{padding:0 28px;border-left:1px solid rgba(255,255,255,.28);min-width:0}
 .live-stat:first-child{padding-left:0;border-left:0}
-.live-stat strong{display:block;font-family:var(--serif);font-size:clamp(36px,3.6vw,46px);font-weight:500;line-height:1.05;overflow-wrap:anywhere}
+.live-stat strong{display:block;font-family:var(--display);font-size:clamp(36px,3.6vw,46px);font-weight:400;line-height:1.05;letter-spacing:-1px;overflow-wrap:anywhere}
 .live-stat span{font-size:16px}
 .live-recent{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding-top:15px;border-top:1px solid rgba(255,255,255,.22)}
 .live-recent .rl{font-size:14px}
-.live-recent .rt{font-family:var(--serif);font-size:clamp(22px,2.2vw,28px);font-weight:500;margin-top:3px;overflow-wrap:anywhere}
+.live-recent .rt{font-family:var(--display);font-size:clamp(22px,2.2vw,28px);font-weight:500;margin-top:3px;overflow-wrap:anywhere}
 .live-recent .rr{display:flex;align-items:center;gap:7px;font-size:24px;font-weight:600;white-space:nowrap}
 .live-recent .rr svg{width:20px;height:20px;fill:var(--gold-hi);stroke:var(--gold-hi)}
 .live-note{font-size:14px;overflow-wrap:anywhere}
@@ -161,7 +161,7 @@ aside{position:sticky;top:0;height:100vh;height:100dvh;background:linear-gradien
 .smallbtn svg{width:16px;height:16px}
 dialog{width:min(500px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:26px;background:#0b1d14;color:var(--ink);border:1px solid var(--gold-line);border-radius:20px}
 dialog::backdrop{background:rgba(2,9,5,.7)}
-dialog h2{font-family:var(--serif);font-size:26px;font-weight:500;letter-spacing:-.4px;margin-bottom:4px}
+dialog h2{font-family:var(--display);font-size:26px;font-weight:500;letter-spacing:-.4px;margin-bottom:4px}
 dialog .lead{font-size:13px;color:var(--sub);margin-bottom:16px}
 .field{display:block;margin:0 0 15px}
 .field>span,.fieldlabel{display:block;font-size:13px;color:var(--sub);margin-bottom:6px}
@@ -220,7 +220,7 @@ html.viewing,html.viewing body{overflow:hidden}
 .vbtn:hover{background:rgba(236,197,126,.17)}
 .vbtn.sq{padding:6px 10px;color:var(--ink)}
 .vbtn svg{width:19px;height:19px}
-.vtitle{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:10px;font-family:var(--serif);font-size:20px;white-space:nowrap}
+.vtitle{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:10px;font-family:var(--display);font-size:20px;white-space:nowrap}
 .vtitle svg{width:22px;height:22px;flex:none}
 .vtitle #vName{overflow:hidden;text-overflow:ellipsis}
 .vacts{display:flex;gap:8px}
