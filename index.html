@@ -151,6 +151,24 @@ textarea{min-height:92px;resize:vertical;font:12px/1.4 ui-monospace,SFMono-Regul
 .primary:hover{filter:brightness(1.07)}
 .danger{background:none;border:1px solid #6a4a42;color:#f0a58f;border-radius:9px;padding:10px 14px}
 .danger.armed{background:#5a2f27;color:#fff}
+.hint{display:block;margin-top:6px;font-size:12px;color:var(--sub);line-height:1.4}
+.tile-wrap.live{grid-column:span 2}
+.tile.has-live{justify-content:flex-start;gap:14px}
+.tile-live{display:flex;flex-direction:column;gap:13px;border-top:1px solid var(--line);padding-top:14px}
+.live-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.live-label{font-size:12px;color:var(--sub)}
+.live-value{font-size:30px;font-weight:620;letter-spacing:-1px;line-height:1.15;margin-top:3px;overflow-wrap:anywhere}
+.spark{width:110px;max-width:40%;height:44px;flex:none}
+.live-bar-row{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--sub);margin-bottom:7px}
+.track{height:7px;background:#34463b;border-radius:99px;overflow:hidden}
+.fill{height:100%;background:linear-gradient(90deg,#6fb28d,#bfdb9d,#e6c584);border-radius:99px}
+.live-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:10px}
+.live-stat{border-left:1px solid var(--line);padding-left:12px;min-width:0}
+.live-stat:first-child{border:0;padding-left:0}
+.live-stat strong{display:block;font-size:22px;font-weight:620;letter-spacing:-.6px;overflow-wrap:anywhere}
+.live-stat span{font-size:12px;color:var(--sub)}
+.live-note{font-size:13px;overflow-wrap:anywhere}
+.live-stale{font-size:11px;color:#c9a27a}
 .steps{margin:0 0 12px;padding-left:20px;font-size:13px;color:var(--sub)}
 .steps li{margin-bottom:6px}
 .steps a{color:var(--gold)}
@@ -177,7 +195,7 @@ textarea{min-height:92px;resize:vertical;font:12px/1.4 ui-monospace,SFMono-Regul
   .addtile{min-height:146px}
   .wx-extra{display:none}
 }
-@media (max-width:340px){ .apps{grid-template-columns:minmax(0,1fr)} }
+@media (max-width:340px){ .apps{grid-template-columns:minmax(0,1fr)} .tile-wrap.live{grid-column:span 1} }
 @media (prefers-reduced-motion:reduce){ .tile{transition:none} }
 </style>
 </head>
@@ -251,6 +269,7 @@ textarea{min-height:92px;resize:vertical;font:12px/1.4 ui-monospace,SFMono-Regul
     <label class="field"><span>Name</span><input type="text" id="fName" maxlength="40" placeholder="e.g. Finance tracker" autocomplete="off"></label>
     <label class="field"><span>Short description (optional)</span><input type="text" id="fSub" maxlength="60" placeholder="e.g. Monthly overview" autocomplete="off"></label>
     <label class="field"><span>Web address</span><input type="url" id="fUrl" maxlength="500" placeholder="https://yourname.github.io/finance" autocomplete="off" inputmode="url"></label>
+    <label class="field"><span>Live data (optional)</span><input type="text" id="fData" maxlength="500" placeholder="gist:summary-finance.json" autocomplete="off" spellcheck="false" inputmode="url"><small class="hint">Shows numbers from the app on this tile. Use a file in your sync gist, like gist:summary-finance.json, or a web address that returns a summary file.</small><small class="hint" id="fDataHint"></small></label>
     <div class="field"><span class="fieldlabel">Icon</span><div class="picker" id="fIcons"></div></div>
     <div class="field"><span class="fieldlabel">Colour</span><div class="swatches" id="fColors"></div></div>
     <div class="msg err" id="tileMsg" role="alert"></div>
@@ -389,8 +408,8 @@ const DEFAULTS = {
   updated: 0,
   location: { name: 'Seaford, East Sussex', lat: 50.773, lon: 0.101 },
   tiles: [
-    { id: 'finance', name: 'Finance tracker', sub: 'Monthly overview', url: '', icon: 'wallet', color: 'green' },
-    { id: 'film', name: 'TV & Film', sub: 'Reviews and watchlist', url: '', icon: 'film', color: 'violet' }
+    { id: 'finance', name: 'Finance tracker', sub: 'Monthly overview', url: '', icon: 'wallet', color: 'green', data: '' },
+    { id: 'film', name: 'TV & Film', sub: 'Reviews and watchlist', url: '', icon: 'film', color: 'violet', data: '' }
   ]
 };
 
@@ -399,6 +418,13 @@ function cleanUrl(u) {
   if (!u) return '';
   if (!/^[a-z][a-z0-9+.-]*:/i.test(u)) u = 'https://' + u;
   try { const p = new URL(u); return /^https?:$/.test(p.protocol) ? p.href : ''; } catch (e) { return ''; }
+}
+// Live data source: either a file in the sync gist ("gist:summary-finance.json") or a web address.
+function cleanData(v) {
+  v = str(v, 500);
+  if (!v) return '';
+  if (/^gist:/i.test(v)) { const f = v.slice(5).trim(); return /^[\w.-]{1,80}\.json$/i.test(f) && f.toLowerCase() !== 'myspace.json' ? 'gist:' + f : ''; }
+  return cleanUrl(v);
 }
 function sanitize(o) {
   if (!o || typeof o !== 'object' || !Array.isArray(o.tiles)) return null;
@@ -409,7 +435,7 @@ function sanitize(o) {
   const tiles = o.tiles.slice(0, 60).filter(t => t && typeof t === 'object').map(t => {
     let id = str(t.id, 16) || uid(); if (seen.has(id)) id = uid(); seen.add(id);
     return { id, name: str(t.name, 40) || 'Untitled', sub: str(t.sub, 60), url: cleanUrl(t.url),
-      icon: ICONS[t.icon] ? t.icon : 'grid', color: COLORS[t.color] ? t.color : 'green' };
+      icon: ICONS[t.icon] ? t.icon : 'grid', color: COLORS[t.color] ? t.color : 'green', data: cleanData(t.data) };
   });
   return { name: str(o.name, 30) || 'Max', updated: typeof o.updated === 'number' && isFinite(o.updated) ? o.updated : 0, location, tiles };
 }
@@ -530,10 +556,12 @@ function applyLocation() {
 const appsEl = $('#apps');
 function launch(t) { if (t.url) window.open(t.url, '_blank', 'noopener'); else openTile(t.id); }
 function tileEl(t, i) {
-  const wrap = el('div', 'tile-wrap');
+  const live = liveEl(t);
+  const wrap = el('div', 'tile-wrap' + (live ? ' live' : ''));
   const [bg, fg] = COLORS[t.color];
   const link = !editing && t.url;
-  const node = link ? el('a', 'tile') : el('button', 'tile' + (!t.url && !editing ? ' nolink' : ''));
+  const hl = live ? ' has-live' : '';
+  const node = link ? el('a', 'tile' + hl) : el('button', 'tile' + hl + (!t.url && !editing ? ' nolink' : ''));
   if (link) { node.href = t.url; node.target = '_blank'; node.rel = 'noopener noreferrer'; }
   else { node.type = 'button'; node.addEventListener('click', () => openTile(t.id)); }
   node.setAttribute('aria-label', editing ? 'Edit ' + t.name : t.name);
@@ -546,6 +574,7 @@ function tileEl(t, i) {
   top.append(ic, go);
   const txt = el('div'); txt.append(el('h3', null, t.name)); if (t.sub) txt.append(el('p', null, t.sub));
   node.append(top, txt);
+  if (live) node.append(live);
   wrap.append(node);
   const mv = el('div', 'reorder');
   [['left', -1, 'Move earlier'], ['right', 1, 'Move later']].forEach(([ico, dir, label]) => {
@@ -603,6 +632,7 @@ function openTile(id) {
   editId = t ? t.id : null; deleteArmed = false;
   $('#tileTitle').textContent = t ? 'Edit app' : 'Add app';
   $('#fName').value = t ? t.name : ''; $('#fSub').value = t ? t.sub : ''; $('#fUrl').value = t ? t.url : '';
+  $('#fData').value = t ? t.data : ''; $('#fDataHint').textContent = t && t.data && sumStatus[t.id] ? sumStatus[t.id].text : '';
   pickIcon = t ? t.icon : 'grid'; pickColor = t ? t.color : 'green'; syncPickers();
   $('#tileMsg').textContent = '';
   const del = $('#tileDelete'); del.hidden = !t; del.textContent = 'Delete app'; del.classList.remove('armed');
@@ -615,11 +645,14 @@ $('#tileForm').addEventListener('submit', e => {
   const rawUrl = $('#fUrl').value.trim(), url = cleanUrl(rawUrl);
   if (!name) { $('#tileMsg').textContent = 'Give the app a name.'; $('#fName').focus(); return; }
   if (rawUrl && !url) { $('#tileMsg').textContent = 'Enter a valid web address, like https://yourname.github.io/finance'; $('#fUrl').focus(); return; }
-  const data = { name, sub: str($('#fSub').value, 60), url, icon: pickIcon, color: pickColor };
+  const rawData = $('#fData').value.trim(), liveData = cleanData(rawData);
+  if (rawData && !liveData) { $('#tileMsg').textContent = 'Live data should look like gist:summary-finance.json, or be a web address.'; $('#fData').focus(); return; }
+  const fields = { name, sub: str($('#fSub').value, 60), url, icon: pickIcon, color: pickColor, data: liveData };
   const target = editId && state.tiles.find(x => x.id === editId);
-  if (target) Object.assign(target, data);
-  else state.tiles.push({ id: uid(), ...data });
+  if (target) Object.assign(target, fields);
+  else state.tiles.push({ id: uid(), ...fields });
   save(); renderApps(); tileDlg.close();
+  refreshSummaries();
 });
 $('#tileCancel').addEventListener('click', () => tileDlg.close());
 $('#tileDelete').addEventListener('click', () => {
@@ -685,6 +718,85 @@ $('#importData').addEventListener('click', () => {
   $('#sName').value = state.name; setMsg('#dataMsg', 'Imported ' + s.tiles.length + ' apps.', 'ok');
 });
 $('#setDone').addEventListener('click', () => setDlg.close());
+
+/* ================= live tile data ================= */
+// A summary is a small JSON file an app publishes. Every part is optional:
+// { headline:{label,value}, progress:{label,percent}, stats:[{label,value}], trend:[numbers], note, updated }
+const SUMKEY = 'myspace.sum.v1';
+let sums = (() => { try { return JSON.parse(localStorage.getItem(SUMKEY)) || {}; } catch (e) { return {}; } })();
+const sumStatus = {};
+function persistSums() {
+  const ids = new Set(state.tiles.map(t => t.id));
+  Object.keys(sums).forEach(k => { if (!ids.has(k)) delete sums[k]; });
+  try { localStorage.setItem(SUMKEY, JSON.stringify(sums)); } catch (e) {}
+}
+function cleanSummary(o) {
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
+  const out = {}, txt = (v, n) => (typeof v === 'string' || typeof v === 'number') ? String(v).trim().slice(0, n) : '';
+  if (o.headline && typeof o.headline === 'object' && txt(o.headline.value, 24)) out.headline = { label: txt(o.headline.label, 40), value: txt(o.headline.value, 24) };
+  if (o.progress && typeof o.progress === 'object' && isFinite(Number(o.progress.percent))) out.progress = { label: txt(o.progress.label, 40), percent: Math.max(0, Math.min(100, Math.round(Number(o.progress.percent)))) };
+  if (Array.isArray(o.stats)) { const st = o.stats.slice(0, 3).filter(x => x && typeof x === 'object' && txt(x.value, 16)).map(x => ({ label: txt(x.label, 24), value: txt(x.value, 16) })); if (st.length) out.stats = st; }
+  if (Array.isArray(o.trend)) { const tr = o.trend.slice(0, 60).map(x => (typeof x === 'number' || (typeof x === 'string' && x.trim() !== '')) ? Number(x) : NaN).filter(isFinite); if (tr.length > 1) out.trend = tr; }
+  const note = txt(o.note, 80); if (note) out.note = note;
+  if (typeof o.updated === 'string' || typeof o.updated === 'number') { const ms = new Date(o.updated).getTime(); if (isFinite(ms)) out.updated = ms; }
+  return out.headline || out.progress || out.stats || out.trend || out.note ? out : null;
+}
+function storeSum(id, raw) {
+  const s = cleanSummary(raw);
+  if (!s) { sumStatus[id] = { ok: false, text: 'Found the data, but it is not in the expected format.' }; return false; }
+  const changed = JSON.stringify((sums[id] || {}).s) !== JSON.stringify(s);
+  sums[id] = { t: Date.now(), s };
+  sumStatus[id] = { ok: true, text: 'Last read at ' + hhmm(Date.now()) + '.' };
+  return changed;
+}
+async function refreshSummaries() {
+  let changed = false;
+  await Promise.all(state.tiles.filter(t => t.data && !t.data.startsWith('gist:')).map(async t => {
+    try {
+      const r = await fetch(t.data, { cache: 'no-store' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      if (storeSum(t.id, await r.json())) changed = true;
+    } catch (e) { sumStatus[t.id] = { ok: false, text: 'Could not read data from that address. It must be public and return JSON.' }; }
+  }));
+  persistSums(); if (changed) renderApps();
+}
+function ingestGist(g) {
+  let changed = false;
+  state.tiles.forEach(t => {
+    if (!t.data || !t.data.startsWith('gist:')) return;
+    const f = g && g.files && g.files[t.data.slice(5)];
+    if (!f || typeof f.content !== 'string') { sumStatus[t.id] = { ok: false, text: 'That file is not in your sync gist yet. The app has to publish it first.' }; return; }
+    try { if (storeSum(t.id, JSON.parse(f.content))) changed = true; } catch (e) { sumStatus[t.id] = { ok: false, text: 'That file is not valid JSON.' }; }
+  });
+  persistSums(); if (changed) renderApps();
+}
+const ago = ms => { const h = Math.floor((Date.now() - ms) / 3600e3); return h < 48 ? h + ' hours ago' : Math.floor(h / 24) + ' days ago'; };
+function spark(vals) {
+  const min = Math.min(...vals), max = Math.max(...vals), rng = max - min || 1;
+  const d = vals.map((v, i) => (i ? 'L' : 'M') + ((i / (vals.length - 1)) * 100).toFixed(1) + ' ' + (36 - ((v - min) / rng) * 32).toFixed(1)).join(' ');
+  const t = document.createElement('template');
+  t.innerHTML = '<svg class="spark" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path d="' + d + ' V40 H0Z" fill="#87bda1" fill-opacity=".18"/><path d="' + d + '" fill="none" stroke="#9bd5a9" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>';
+  return t.content.firstChild;
+}
+function liveEl(t) {
+  const e = t.data && sums[t.id]; if (!e) return null;
+  const s = e.s, box = el('div', 'tile-live');
+  if (s.headline || s.trend) {
+    const head = el('div', 'live-head'), left = el('div');
+    if (s.headline) left.append(el('div', 'live-label', s.headline.label), el('div', 'live-value', s.headline.value));
+    head.append(left); if (s.trend) head.append(spark(s.trend)); box.append(head);
+  }
+  if (s.progress) {
+    const row = el('div'), lab = el('div', 'live-bar-row'), track = el('div', 'track'), fill = el('div', 'fill');
+    lab.append(el('span', null, s.progress.label), el('span', null, s.progress.percent + '%')); fill.style.width = s.progress.percent + '%';
+    track.append(fill); row.append(lab, track); box.append(row);
+  }
+  if (s.stats) { const g = el('div', 'live-stats'); s.stats.forEach(x => { const c = el('div', 'live-stat'); c.append(el('strong', null, x.value), el('span', null, x.label)); g.append(c); }); box.append(g); }
+  if (s.note) box.append(el('div', 'live-note', s.note));
+  const when = s.updated || e.t;
+  if (Date.now() - when > 36 * 3600e3) box.append(el('div', 'live-stale', 'Updated ' + ago(when)));
+  return box;
+}
 
 /* ================= GitHub Gist sync ================= */
 const SYNCKEY = 'myspace.sync.v1', GIST_DESC = 'MySpace dashboard sync', GIST_FILE = 'myspace.json';
@@ -752,9 +864,11 @@ async function syncNow() {
   syncBusy = true; clearTimeout(syncTimer);
   setSyncStatus('', 'Syncing…');
   try {
-    const remote = parseRemote(await api('GET', '/gists/' + sync.gistId));
+    const gist = await api('GET', '/gists/' + sync.gistId);
+    const remote = parseRemote(gist);
     if (!remote || remote.updated < state.updated) await pushState();
     else if (remote.updated > state.updated) adoptRemote(remote);
+    ingestGist(gist);
     markSynced();
   } catch (e) { const [k, t] = explainSyncError(e); setSyncStatus(k, t); }
   finally { syncBusy = false; if (syncAgain) { syncAgain = false; syncNow(); } }
@@ -773,7 +887,7 @@ async function findGist() {
   }
   return null;
 }
-function finishConnect() { saveSyncKey(); pendingChoice = null; renderSyncUI(); markSynced(); }
+function finishConnect() { saveSyncKey(); pendingChoice = null; renderSyncUI(); markSynced(); setTimeout(syncNow, 0); } // the extra sync also reads any live-data files
 
 async function connectSync(token) {
   token = token.trim();
@@ -837,13 +951,14 @@ window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferr
 $('#installBtn').addEventListener('click', async () => { if (!deferredInstall) return; deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; $('#installRow').hidden = true; });
 window.addEventListener('appinstalled', () => { $('#installRow').hidden = true; });
 
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); syncNow(); const c = readWx(); if (!c || Date.now() - c.t > 15 * 60e3) loadWeather(); } });
-window.addEventListener('online', () => { loadWeather(true); syncNow(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); syncNow(); refreshSummaries(); const c = readWx(); if (!c || Date.now() - c.t > 15 * 60e3) loadWeather(); } });
+window.addEventListener('online', () => { loadWeather(true); syncNow(); refreshSummaries(); });
 
 hydrateIcons(); buildPickers(); applyLocation(); renderApps(); tick();
 setInterval(tick, 1000);
 loadWeather(); setInterval(() => loadWeather(), 30 * 60e3);
-renderSyncUI(); syncNow(); setInterval(() => { if (!document.hidden) syncNow(); }, 5 * 60e3);
+renderSyncUI(); syncNow(); refreshSummaries();
+setInterval(() => { if (!document.hidden) { syncNow(); refreshSummaries(); } }, 5 * 60e3);
 
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

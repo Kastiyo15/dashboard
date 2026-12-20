@@ -1,0 +1,5 @@
+{
+  "headline": { "label": "Available this month", "value": "£720.00" },
+  "progress": { "label": "Monthly budget used", "percent": 64 },
+  "trend": [10, 14, 12, 22, 19, 31, 27, 41, 46]
+}
