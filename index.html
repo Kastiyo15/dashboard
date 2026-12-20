@@ -204,6 +204,25 @@ textarea{min-height:92px;resize:vertical;font:12px/1.4 ui-monospace,SFMono-Regul
 .sep{border:0;border-top:1px solid var(--line);margin:18px 0}
 [hidden]{display:none!important}
 
+/* ---------- in-dashboard app viewer ---------- */
+html.viewing,html.viewing body{overflow:hidden}
+.viewer{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;background:var(--bg)}
+.viewer-bar{display:flex;align-items:center;gap:10px;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 8px max(10px,env(safe-area-inset-left));background:#0b1d15;border-bottom:1px solid var(--gold-line)}
+.vbtn{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 12px 6px 8px;border:1px solid var(--gold-line);border-radius:11px;background:rgba(236,197,126,.08);color:var(--gold);font-size:15px;text-decoration:none}
+.vbtn:hover{background:rgba(236,197,126,.17)}
+.vbtn.sq{padding:6px 10px;color:var(--ink)}
+.vbtn svg{width:19px;height:19px}
+.vtitle{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:10px;font-family:var(--serif);font-size:20px;white-space:nowrap}
+.vtitle svg{width:22px;height:22px;flex:none}
+.vtitle #vName{overflow:hidden;text-overflow:ellipsis}
+.vacts{display:flex;gap:8px}
+.viewer-body{position:relative;flex:1;min-height:0;background:#fff}
+.viewer-body iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+.vloading{position:absolute;inset:0;display:grid;place-items:center;background:var(--bg);color:var(--sub);font-size:15px;z-index:1}
+.vslow{position:absolute;z-index:2;left:12px;right:12px;bottom:max(14px,env(safe-area-inset-bottom));padding:12px 14px;border:1px solid var(--gold-line);border-radius:14px;background:rgba(8,22,14,.95);font-size:14px;line-height:1.4;box-shadow:0 8px 30px rgba(0,0,0,.45)}
+.vslow a{color:var(--gold)}
+select{width:100%;padding:11px 12px;background:var(--field);border:1px solid #2d4536;border-radius:10px;color:var(--ink)}
+
 /* ---------- phone ---------- */
 @media (max-width:860px){
   .shell{grid-template-columns:minmax(0,1fr)}
@@ -242,6 +261,8 @@ textarea{min-height:92px;resize:vertical;font:12px/1.4 ui-monospace,SFMono-Regul
   .spark-wrap{height:84px;max-width:50%}
   .live-stat{padding:0 18px}
   .footer{flex-direction:column;align-items:flex-start;gap:4px}
+  .vbtn.sq .vlabel{display:none}
+  .vtitle{font-size:18px}
 }
 @media (max-width:380px){
   .sectionhead h2{font-size:28px;white-space:nowrap}
@@ -311,6 +332,7 @@ textarea{min-height:92px;resize:vertical;font:12px/1.4 ui-monospace,SFMono-Regul
     <label class="field"><span>Short description (optional)</span><input type="text" id="fSub" maxlength="60" placeholder="e.g. Monthly overview" autocomplete="off"></label>
     <label class="field"><span>Web address</span><input type="url" id="fUrl" maxlength="500" placeholder="https://yourname.github.io/finance" autocomplete="off" inputmode="url"></label>
     <label class="field"><span>Live data (optional)</span><input type="text" id="fData" maxlength="500" placeholder="gist:summary-finance.json" autocomplete="off" spellcheck="false" inputmode="url"><small class="hint">Shows numbers from the app on this tile. Use a file in your sync gist, like gist:summary-finance.json, or a web address that returns a summary file.</small><small class="hint" id="fDataHint"></small></label>
+    <label class="field"><span>Open this app</span><select id="fOpen"><option value="">Automatic (inside the dashboard if it is on the same address)</option><option value="inside">Inside the dashboard</option><option value="tab">In a new browser tab</option></select><small class="hint">Inside works for your own apps on the same github.io address. Other websites usually refuse to be shown inside another page.</small></label>
     <div class="field"><span class="fieldlabel">Icon</span><div class="picker" id="fIcons"></div></div>
     <div class="field"><span class="fieldlabel">Colour</span><div class="swatches" id="fColors"></div></div>
     <div class="field"><span class="fieldlabel">Background</span><div class="arts" id="fArts"></div></div>
@@ -380,6 +402,21 @@ textarea{min-height:92px;resize:vertical;font:12px/1.4 ui-monospace,SFMono-Regul
   <div class="actions"><div class="right"><button class="primary" type="button" id="setDone">Done</button></div></div>
 </dialog>
 
+<div class="viewer" id="viewer" hidden role="dialog" aria-modal="true" aria-label="App">
+  <div class="viewer-bar">
+    <button class="vbtn back" id="vBack" type="button" aria-label="Back to dashboard"><span data-icon="left" style="display:contents"></span><span class="vlabel">Dashboard</span></button>
+    <div class="vtitle"><span id="vIcon" style="display:contents"></span><span id="vName"></span></div>
+    <div class="vacts">
+      <button class="vbtn sq" id="vReload" type="button" aria-label="Reload app"><span data-icon="reload" style="display:contents"></span></button>
+      <a class="vbtn sq" id="vOpen" target="_blank" rel="noopener noreferrer" aria-label="Open in browser"><span data-icon="arrow" style="display:contents"></span><span class="vlabel">Browser</span></a>
+    </div>
+  </div>
+  <div class="viewer-body" id="vBody">
+    <div class="vloading" id="vLoading">Opening…</div>
+    <div class="vslow" id="vSlow" hidden>Taking a while? Some sites refuse to be shown inside another app. <a id="vSlowOpen" target="_blank" rel="noopener noreferrer">Open it in your browser instead</a>.</div>
+  </div>
+</div>
+
 <script>
 (() => {
 'use strict';
@@ -417,7 +454,7 @@ const ICONS = {
 };
 const UI = {
   dashboard: ICONS.grid, plus: '<path d="M12 5v14M5 12h14"/>', pencil: '<path d="M4 20l1-4L16.5 4.5a2 2 0 0 1 3 3L8 19z"/>',
-  arrow: '<path d="M7 17 17 7M8 7h9v9"/>', left: '<path d="m15 18-6-6 6-6"/>', right: '<path d="m9 18 6-6-6-6"/>',
+  arrow: '<path d="M7 17 17 7M8 7h9v9"/>', reload: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>', left: '<path d="m15 18-6-6 6-6"/>', right: '<path d="m9 18 6-6-6-6"/>',
   sliders: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   pin: '<path d="M12 21s-6.5-5.7-6.5-11a6.5 6.5 0 0 1 13 0c0 5.3-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
@@ -455,8 +492,8 @@ const DEFAULTS = {
   updated: 0,
   location: { name: 'Seaford, East Sussex', lat: 50.773, lon: 0.101 },
   tiles: [
-    { id: 'finance', name: 'Finance tracker', sub: 'Monthly overview', url: '', icon: 'coins', color: 'gold', data: '', art: 'contour' },
-    { id: 'film', name: 'TV & Film', sub: 'Reviews and watchlist', url: '', icon: 'film', color: 'gold', data: '', art: 'cinema' }
+    { id: 'finance', name: 'Finance tracker', sub: 'Monthly overview', url: '', icon: 'coins', color: 'gold', data: '', art: 'contour', open: '' },
+    { id: 'film', name: 'TV & Film', sub: 'Reviews and watchlist', url: '', icon: 'film', color: 'gold', data: '', art: 'cinema', open: '' }
   ]
 };
 
@@ -487,7 +524,7 @@ function sanitize(o) {
       if (id === 'finance') { art = 'contour'; if (icon === 'wallet' && color === 'green') { icon = 'coins'; color = 'gold'; } }
       else if (id === 'film') { art = 'cinema'; if (color === 'violet') color = 'gold'; }
     }
-    return { id, name: str(t.name, 40) || 'Untitled', sub: str(t.sub, 60), url: cleanUrl(t.url), icon, color, data: cleanData(t.data), art };
+    return { id, name: str(t.name, 40) || 'Untitled', sub: str(t.sub, 60), url: cleanUrl(t.url), icon, color, data: cleanData(t.data), art, open: ['', 'inside', 'tab'].includes(t.open) ? t.open : '' };
   });
   return { name: str(o.name, 30) || 'Max', updated: typeof o.updated === 'number' && isFinite(o.updated) ? o.updated : 0, location, tiles };
 }
@@ -613,7 +650,7 @@ function tileEl(t, i) {
   const link = !editing && t.url;
   const hl = live ? ' has-live' : '';
   const node = link ? el('a', 'tile' + hl) : el('button', 'tile' + hl + (!t.url && !editing ? ' nolink' : ''));
-  if (link) { node.href = t.url; node.target = '_blank'; node.rel = 'noopener noreferrer'; }
+  if (link) { node.href = t.url; node.target = '_blank'; node.rel = 'noopener noreferrer'; attachLaunch(node, t); }
   else { node.type = 'button'; node.addEventListener('click', () => openTile(t.id)); }
   if (t.art) node.dataset.art = t.art;
   node.setAttribute('aria-label', editing ? 'Edit ' + t.name : t.name);
@@ -650,7 +687,7 @@ function renderApps() {
   const nav = $('#navApps'); nav.replaceChildren();
   state.tiles.forEach(t => {
     const n = t.url ? el('a', 'navitem') : el('button', 'navitem');
-    if (t.url) { n.href = t.url; n.target = '_blank'; n.rel = 'noopener noreferrer'; } else { n.type = 'button'; n.addEventListener('click', () => openTile(t.id)); }
+    if (t.url) { n.href = t.url; n.target = '_blank'; n.rel = 'noopener noreferrer'; attachLaunch(n, t); } else { n.type = 'button'; n.addEventListener('click', () => openTile(t.id)); }
     n.append(iconEl(t.icon), el('span', null, t.name)); nav.append(n);
   });
   $('#profileName').textContent = state.name;
@@ -691,7 +728,7 @@ function openTile(id) {
   $('#tileTitle').textContent = t ? 'Edit app' : 'Add app';
   $('#fName').value = t ? t.name : ''; $('#fSub').value = t ? t.sub : ''; $('#fUrl').value = t ? t.url : '';
   $('#fData').value = t ? t.data : ''; $('#fDataHint').textContent = t && t.data && sumStatus[t.id] ? sumStatus[t.id].text : '';
-  pickIcon = t ? t.icon : 'grid'; pickColor = t ? t.color : 'gold'; pickArt = t ? t.art : ''; syncPickers();
+  pickIcon = t ? t.icon : 'grid'; pickColor = t ? t.color : 'gold'; pickArt = t ? t.art : ''; syncPickers(); $('#fOpen').value = t ? t.open : '';
   $('#tileMsg').textContent = '';
   const del = $('#tileDelete'); del.hidden = !t; del.textContent = 'Delete app'; del.classList.remove('armed');
   if (!tileDlg.open) tileDlg.showModal();
@@ -705,7 +742,7 @@ $('#tileForm').addEventListener('submit', e => {
   if (rawUrl && !url) { $('#tileMsg').textContent = 'Enter a valid web address, like https://yourname.github.io/finance'; $('#fUrl').focus(); return; }
   const rawData = $('#fData').value.trim(), liveData = cleanData(rawData);
   if (rawData && !liveData) { $('#tileMsg').textContent = 'Live data should look like gist:summary-finance.json, or be a web address.'; $('#fData').focus(); return; }
-  const fields = { name, sub: str($('#fSub').value, 60), url, icon: pickIcon, color: pickColor, data: liveData, art: pickArt };
+  const fields = { name, sub: str($('#fSub').value, 60), url, icon: pickIcon, color: pickColor, data: liveData, art: pickArt, open: ['', 'inside', 'tab'].includes($('#fOpen').value) ? $('#fOpen').value : '' };
   const target = editId && state.tiles.find(x => x.id === editId);
   if (target) Object.assign(target, fields);
   else state.tiles.push({ id: uid(), ...fields });
@@ -1014,6 +1051,61 @@ $('#disconnectBtn').addEventListener('click', () => {
   sync = null; saveSyncKey(); clearTimeout(syncTimer); syncBlocked = false; pendingChoice = null;
   $('#sToken').value = ''; renderSyncUI(); setSyncStatus('', 'Disconnected. Your gist stays on GitHub; delete it there if you no longer want it.');
 });
+
+/* ================= in-dashboard app viewer ================= */
+// Apps open in a full-screen layer over the dashboard, with a bar to get back. Works the same in the phone app,
+// the desktop app and the .exe. GitHub Pages only lets a page be framed by the same address (YOURNAME.github.io),
+// so "automatic" uses the viewer for apps on the dashboard's own address and a new tab for everything else.
+const viewerEl = $('#viewer');
+let viewerTile = null, viewerFrame = null, viewerTimer = null;
+function opensInside(t) {
+  if (!t.url) return false;
+  if (t.open === 'inside') return true;
+  if (t.open === 'tab') return false;
+  try { return /^https?:$/.test(location.protocol) && new URL(t.url).origin === location.origin; } catch (e) { return false; }
+}
+function attachLaunch(a, t) {
+  a.addEventListener('click', e => {
+    if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; // keep "open in new tab" shortcuts working
+    if (opensInside(t)) { e.preventDefault(); openViewer(t); }
+  });
+}
+function armSlowHint() { clearTimeout(viewerTimer); viewerTimer = setTimeout(() => { if (!$('#vLoading').hidden) $('#vSlow').hidden = false; }, 7000); }
+function removeFrame() { clearTimeout(viewerTimer); if (viewerFrame) { viewerFrame.remove(); viewerFrame = null; } }
+function openViewer(t) {
+  if (viewerTile) removeFrame();
+  viewerTile = t;
+  $('#vName').textContent = t.name;
+  const vi = $('#vIcon'); vi.replaceChildren(iconEl(t.icon)); vi.style.color = COLORS[t.color][1];
+  $('#vOpen').href = t.url; $('#vSlowOpen').href = t.url;
+  $('#vLoading').hidden = false; $('#vLoading').textContent = 'Opening ' + t.name + '…'; $('#vSlow').hidden = true;
+  const f = document.createElement('iframe');
+  f.title = t.name;
+  f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals');
+  f.setAttribute('allow', 'clipboard-write; fullscreen');
+  f.addEventListener('load', () => { $('#vLoading').hidden = true; $('#vSlow').hidden = true; clearTimeout(viewerTimer); });
+  f.src = t.url; viewerFrame = f; $('#vBody').append(f);
+  viewerEl.hidden = false; document.documentElement.classList.add('viewing');
+  history.pushState({ viewer: t.id }, '', '#app-' + t.id); // so the phone's back gesture returns to the dashboard
+  armSlowHint(); $('#vBack').focus();
+}
+function closeViewer(viaHistory) {
+  if (!viewerTile) return;
+  removeFrame(); viewerTile = null; viewerEl.hidden = true; document.documentElement.classList.remove('viewing');
+  if (!viaHistory && location.hash.startsWith('#app-')) history.back();
+  refreshSummaries(); syncNow(); // numbers may have changed while you were in the app
+}
+$('#vBack').addEventListener('click', () => closeViewer(false));
+$('#vReload').addEventListener('click', () => {
+  if (!viewerFrame) return;
+  $('#vLoading').hidden = false; $('#vLoading').textContent = 'Reloading…'; armSlowHint();
+  try { viewerFrame.contentWindow.location.reload(); } catch (e) { viewerFrame.src = viewerFrame.src; }
+});
+window.addEventListener('popstate', () => { if (viewerTile && !location.hash.startsWith('#app-')) closeViewer(true); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && viewerTile && !document.querySelector('dialog[open]')) closeViewer(false); });
+// An app can hand control back: parent.postMessage({ type: 'myspace:close' }, location.origin)
+window.addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.type === 'myspace:close') closeViewer(false); });
+if (location.hash.startsWith('#app-')) history.replaceState(null, '', location.pathname + location.search); // stale link after a reload
 
 /* ================= wire up ================= */
 $('#settingsBtn').addEventListener('click', openSettings);

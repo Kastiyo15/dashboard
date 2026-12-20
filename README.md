@@ -18,3 +18,11 @@ Apps on the same github.io account can publish their own summaries with `myspace
 Hero photo, tile backgrounds and avatar are in `img/` (web-sized WebP). Heading font is Playfair Display, loaded from Google Fonts
 and cached for offline use after the first visit; a similar serif is used until it loads.
 Each tile can pick a background (None, Gold lines, Cinema, Coast) and an accent colour in its edit dialog.
+
+## Opening apps inside the dashboard
+Tapping a tile opens the app in a full-screen viewer over the dashboard (bar at the top: Dashboard, reload, open in browser).
+Each tile has an "Open this app" setting: Automatic, Inside the dashboard, or In a new browser tab.
+Automatic = inside when the app is on the same address as the dashboard (YOURNAME.github.io), otherwise a new tab,
+because GitHub Pages only allows a page to be shown inside another page from the same address.
+An app can return to the dashboard with:  parent.postMessage({ type: 'myspace:close' }, location.origin)
+Ctrl/Cmd/Shift-click on a tile still opens it in a new tab.

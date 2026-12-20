@@ -1,6 +1,6 @@
 // MySpace service worker: keeps the app working offline.
 // Bump CACHE when you want every device to drop old files straight away.
-const CACHE = 'myspace-v4';
+const CACHE = 'myspace-v5';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
   './img/coast.webp', './img/contour.webp', './img/cinema.webp', './img/avatar.webp'];
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
