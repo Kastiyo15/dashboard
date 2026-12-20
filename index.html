@@ -125,7 +125,7 @@ dialog h2{font-size:19px;font-weight:650;letter-spacing:-.4px;margin-bottom:4px}
 dialog .lead{font-size:13px;color:var(--sub);margin-bottom:16px}
 .field{display:block;margin:0 0 14px}
 .field>span,.fieldlabel{display:block;font-size:13px;color:var(--sub);margin-bottom:6px}
-input[type=text],input[type=url],input[type=search],textarea{width:100%;padding:11px 12px;background:var(--field);border:1px solid #3a4f43;border-radius:9px;color:var(--ink)}
+input[type=text],input[type=url],input[type=search],input[type=password],textarea{width:100%;padding:11px 12px;background:var(--field);border:1px solid #3a4f43;border-radius:9px;color:var(--ink)}
 input::placeholder,textarea::placeholder{color:#6f8176}
 textarea{min-height:92px;resize:vertical;font:12px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace}
 .row{display:flex;gap:8px}
@@ -151,6 +151,12 @@ textarea{min-height:92px;resize:vertical;font:12px/1.4 ui-monospace,SFMono-Regul
 .primary:hover{filter:brightness(1.07)}
 .danger{background:none;border:1px solid #6a4a42;color:#f0a58f;border-radius:9px;padding:10px 14px}
 .danger.armed{background:#5a2f27;color:#fff}
+.steps{margin:0 0 12px;padding-left:20px;font-size:13px;color:var(--sub)}
+.steps li{margin-bottom:6px}
+.steps a{color:var(--gold)}
+.choice{background:var(--field);border:1px solid #3a4f43;border-radius:10px;padding:12px;margin-top:10px;font-size:13px}
+.choice p{margin-bottom:10px;color:var(--sub)}
+.choice .row{flex-wrap:wrap}
 .sep{border:0;border-top:1px solid var(--line);margin:18px 0}
 [hidden]{display:none!important}
 
@@ -276,8 +282,30 @@ textarea{min-height:92px;resize:vertical;font:12px/1.4 ui-monospace,SFMono-Regul
   </div>
 
   <hr class="sep">
+  <div class="field" id="syncField">
+    <span class="fieldlabel">Sync with GitHub</span>
+    <div id="syncOff">
+      <p class="lead" style="margin-bottom:10px">Keeps your apps and name the same on every device, using a secret gist in your GitHub account. Your weather location stays separate on each device.</p>
+      <ol class="steps">
+        <li><a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=MySpace%20dashboard" target="_blank" rel="noopener noreferrer">Create a token on GitHub</a>. It is pre-set to the gist permission only. Pick an expiry, then press Generate token.</li>
+        <li>Copy the token and paste it below.</li>
+      </ol>
+      <form class="row" id="syncForm"><input type="password" id="sToken" placeholder="Paste token" autocomplete="off" spellcheck="false" aria-label="GitHub token"><button class="smallbtn" type="submit" id="connectBtn">Connect</button></form>
+    </div>
+    <div id="syncOn" hidden>
+      <div class="muted" style="font-size:14px">Connected to GitHub on this device.</div>
+      <div class="row" style="margin-top:10px"><button class="smallbtn" type="button" id="syncNowBtn">Sync now</button><button class="smallbtn" type="button" id="disconnectBtn">Disconnect this device</button></div>
+    </div>
+    <div class="choice" id="syncChoice" hidden>
+      <p id="choiceText"></p>
+      <div class="row"><button class="smallbtn" type="button" id="useRemote">Use the GitHub version</button><button class="smallbtn" type="button" id="useLocal">Use this device’s version</button></div>
+    </div>
+    <div class="msg" id="syncMsg" role="status"></div>
+  </div>
+
+  <hr class="sep">
   <div class="field">
-    <span class="fieldlabel">Move your setup to another device</span>
+    <span class="fieldlabel">Backup or manual transfer</span>
     <textarea id="sData" spellcheck="false" aria-label="Setup data"></textarea>
     <div class="row" style="margin-top:8px"><button class="smallbtn" type="button" id="copyData">Copy</button><button class="smallbtn" type="button" id="importData">Import pasted setup</button></div>
     <div class="msg" id="dataMsg" role="status"></div>
@@ -358,6 +386,7 @@ const COLORS = {
 /* ================= state ================= */
 const DEFAULTS = {
   name: 'Max',
+  updated: 0,
   location: { name: 'Seaford, East Sussex', lat: 50.773, lon: 0.101 },
   tiles: [
     { id: 'finance', name: 'Finance tracker', sub: 'Monthly overview', url: '', icon: 'wallet', color: 'green' },
@@ -382,14 +411,20 @@ function sanitize(o) {
     return { id, name: str(t.name, 40) || 'Untitled', sub: str(t.sub, 60), url: cleanUrl(t.url),
       icon: ICONS[t.icon] ? t.icon : 'grid', color: COLORS[t.color] ? t.color : 'green' };
   });
-  return { name: str(o.name, 30) || 'Max', location, tiles };
+  return { name: str(o.name, 30) || 'Max', updated: typeof o.updated === 'number' && isFinite(o.updated) ? o.updated : 0, location, tiles };
 }
 function load() {
   try { const raw = localStorage.getItem(KEY); if (raw) { const s = sanitize(JSON.parse(raw)); if (s) return s; } } catch (e) {}
   return clone(DEFAULTS);
 }
 let storageOk = true;
-function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { storageOk = false; updateFooter(); } }
+// save({touch:false}) stores without marking a user edit (used for location and for data that arrived from sync)
+function save(o = {}) {
+  const edit = o.touch !== false;
+  if (edit) state.updated = Date.now();
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { storageOk = false; updateFooter(); }
+  if (edit) schedulePush();
+}
 let state = load();
 let editing = false;
 
@@ -459,6 +494,7 @@ function wxMessage(text, retry) {
 function updateFooter() {
   const bits = ['Weather by Open-Meteo'];
   if (lastWxTime) bits[0] += ', updated ' + pad(lastWxTime.getHours()) + ':' + pad(lastWxTime.getMinutes()) + (wxOffline ? ' (offline, showing last forecast)' : '');
+  if (sync && sync.gistId && syncStatus.text) bits.push(syncStatus.text.replace(/\.$/, ''));
   if (!storageOk) bits.push('Changes cannot be saved in this browser mode');
   $('#footerNote').textContent = bits.join('. ') + '.';
 }
@@ -580,7 +616,8 @@ $('#tileForm').addEventListener('submit', e => {
   if (!name) { $('#tileMsg').textContent = 'Give the app a name.'; $('#fName').focus(); return; }
   if (rawUrl && !url) { $('#tileMsg').textContent = 'Enter a valid web address, like https://yourname.github.io/finance'; $('#fUrl').focus(); return; }
   const data = { name, sub: str($('#fSub').value, 60), url, icon: pickIcon, color: pickColor };
-  if (editId) Object.assign(state.tiles.find(x => x.id === editId), data);
+  const target = editId && state.tiles.find(x => x.id === editId);
+  if (target) Object.assign(target, data);
   else state.tiles.push({ id: uid(), ...data });
   save(); renderApps(); tileDlg.close();
 });
@@ -593,17 +630,18 @@ $('#tileDelete').addEventListener('click', () => {
 
 /* ================= settings ================= */
 const setDlg = $('#setDialog');
-function exportText() { return JSON.stringify({ app: 'myspace', v: 1, name: state.name, location: state.location, tiles: state.tiles }); }
+function exportText() { return JSON.stringify({ app: 'myspace', v: 1, updated: state.updated, name: state.name, location: state.location, tiles: state.tiles }); }
 function openSettings() {
   $('#sName').value = state.name; $('#sSearch').value = ''; $('#sResults').replaceChildren();
   $('#locMsg').textContent = ''; $('#locMsg').className = 'msg';
   $('#dataMsg').textContent = ''; $('#dataMsg').className = 'msg';
   $('#sData').value = exportText(); $('#sLoc').textContent = state.location.name;
+  $('#sToken').value = ''; renderSyncUI();
   if (!setDlg.open) setDlg.showModal();
 }
 function setMsg(id, text, kind) { const m = $(id); m.textContent = text; m.className = 'msg' + (kind ? ' ' + kind : ''); }
 function chooseLocation(loc) {
-  state.location = loc; save(); applyLocation(); $('#sData').value = exportText();
+  state.location = loc; save({ touch: false }); applyLocation(); $('#sData').value = exportText();
   $('#sResults').replaceChildren(); setMsg('#locMsg', 'Weather location set to ' + loc.name + '.', 'ok'); loadWeather(true);
 }
 $('#sName').addEventListener('input', e => { state.name = str(e.target.value, 30) || 'Max'; save(); renderApps(); tick(); $('#sData').value = exportText(); });
@@ -648,6 +686,143 @@ $('#importData').addEventListener('click', () => {
 });
 $('#setDone').addEventListener('click', () => setDlg.close());
 
+/* ================= GitHub Gist sync ================= */
+const SYNCKEY = 'myspace.sync.v1', GIST_DESC = 'MySpace dashboard sync', GIST_FILE = 'myspace.json';
+// The token and gist id live only in this browser. They are never put in the gist or the export text.
+let sync = (() => { try { const x = JSON.parse(localStorage.getItem(SYNCKEY)); return x && x.token && x.gistId ? x : null; } catch (e) { return null; } })();
+const saveSyncKey = () => { try { sync && sync.gistId ? localStorage.setItem(SYNCKEY, JSON.stringify(sync)) : localStorage.removeItem(SYNCKEY); } catch (e) {} };
+let syncBusy = false, syncAgain = false, syncTimer = null, syncBlocked = false, pendingChoice = null;
+let syncStatus = { kind: '', text: '' };
+
+const isPristine = () => state.name === DEFAULTS.name && JSON.stringify(state.tiles) === JSON.stringify(DEFAULTS.tiles);
+const payload = () => JSON.stringify({ app: 'myspace', v: 1, updated: state.updated, name: state.name, tiles: state.tiles });
+const hhmm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+
+function parseRemote(g) {
+  const f = g && g.files && g.files[GIST_FILE];
+  if (!f || typeof f.content !== 'string') return null;
+  try {
+    const o = JSON.parse(f.content);
+    const s = sanitize({ ...o, location: null });
+    return s ? { name: s.name, tiles: s.tiles, updated: s.updated } : null;
+  } catch (e) { return null; }
+}
+async function gh(method, path, body, token) {
+  const r = await fetch('https://api.github.com' + path, {
+    method, cache: 'no-store',
+    headers: Object.assign({ 'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + token }, body ? { 'Content-Type': 'application/json' } : {}),
+    body: body ? JSON.stringify(body) : undefined
+  });
+  if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
+  return r.json();
+}
+const api = (m, p, b) => gh(m, p, b, sync.token);
+
+function setSyncStatus(kind, text) {
+  syncStatus = { kind, text };
+  const m = $('#syncMsg'); m.textContent = text; m.className = 'msg' + (kind ? ' ' + kind : '');
+  updateFooter();
+}
+function explainSyncError(e) {
+  if (e.status === 401) { syncBlocked = true; return ['err', 'GitHub rejected the token. Make a new one and connect again.']; }
+  if (e.status === 403 || e.status === 429) return ['err', 'GitHub refused the request. Check the token has the gist permission, or wait a few minutes if you hit a rate limit.'];
+  if (e.status === 404) { syncBlocked = true; return ['err', 'The sync gist could not be found. Disconnect this device and connect again.']; }
+  if (e instanceof TypeError || !navigator.onLine) return ['', 'Offline. Your changes are saved here and will sync when you are back online.'];
+  return ['err', 'Sync failed (' + (e.message || 'unknown error') + '). It will retry.'];
+}
+function renderSyncUI() {
+  const connected = !!(sync && sync.gistId);
+  $('#syncOff').hidden = connected || !!pendingChoice;
+  $('#syncOn').hidden = !connected;
+  $('#syncChoice').hidden = !pendingChoice;
+}
+function adoptRemote(r) {
+  state.name = r.name; state.tiles = r.tiles; state.updated = r.updated;
+  save({ touch: false }); renderApps(); tick();
+  if (setDlg.open) { $('#sName').value = state.name; $('#sData').value = exportText(); }
+}
+async function pushState() {
+  await api('PATCH', '/gists/' + sync.gistId, { files: { [GIST_FILE]: { content: payload() } } });
+}
+function markSynced() { sync.lastSync = Date.now(); saveSyncKey(); setSyncStatus('ok', 'Synced at ' + hhmm(sync.lastSync) + '.'); }
+
+async function syncNow() {
+  if (!sync || !sync.gistId || syncBlocked) return;
+  if (syncBusy) { syncAgain = true; return; }
+  syncBusy = true; clearTimeout(syncTimer);
+  setSyncStatus('', 'Syncing…');
+  try {
+    const remote = parseRemote(await api('GET', '/gists/' + sync.gistId));
+    if (!remote || remote.updated < state.updated) await pushState();
+    else if (remote.updated > state.updated) adoptRemote(remote);
+    markSynced();
+  } catch (e) { const [k, t] = explainSyncError(e); setSyncStatus(k, t); }
+  finally { syncBusy = false; if (syncAgain) { syncAgain = false; syncNow(); } }
+}
+function schedulePush() {
+  if (!sync || !sync.gistId || syncBlocked) return;
+  clearTimeout(syncTimer); setSyncStatus('', 'Saving to GitHub shortly…');
+  syncTimer = setTimeout(syncNow, 1500);
+}
+async function findGist() {
+  for (let page = 1; page <= 5; page++) {
+    const list = await api('GET', '/gists?per_page=100&page=' + page);
+    const hit = list.find(g => g.description === GIST_DESC && g.files && g.files[GIST_FILE]);
+    if (hit) return hit;
+    if (list.length < 100) break;
+  }
+  return null;
+}
+function finishConnect() { saveSyncKey(); pendingChoice = null; renderSyncUI(); markSynced(); }
+
+async function connectSync(token) {
+  token = token.trim();
+  if (!token) { setSyncStatus('err', 'Paste your GitHub token first.'); return; }
+  const btn = $('#connectBtn'); btn.disabled = true;
+  sync = { token, gistId: '', lastSync: 0 }; syncBlocked = false; pendingChoice = null;
+  setSyncStatus('', 'Connecting to GitHub…');
+  try {
+    // A setup that predates sync has no timestamp yet. Give it one so it can be compared.
+    if (!state.updated && !isPristine()) { state.updated = Date.now(); save({ touch: false }); }
+    const found = await findGist();
+    if (!found) {
+      const made = await api('POST', '/gists', { description: GIST_DESC, public: false, files: { [GIST_FILE]: { content: payload() } } });
+      sync.gistId = made.id; finishConnect(); return;
+    }
+    const remote = parseRemote(await api('GET', '/gists/' + found.id));
+    sync.gistId = found.id;
+    if (!remote) { await pushState(); finishConnect(); return; }
+    const same = remote.name === state.name && JSON.stringify(remote.tiles) === JSON.stringify(state.tiles);
+    if (same) { if (remote.updated > state.updated) { state.updated = remote.updated; save({ touch: false }); } finishConnect(); return; }
+    if (isPristine()) { adoptRemote(remote); finishConnect(); return; }
+    // Both sides hold different content: let the person choose.
+    pendingChoice = { remote };
+    $('#choiceText').textContent = 'Your GitHub copy has ' + remote.tiles.length + ' apps' + (remote.updated ? ' (last changed ' + new Date(remote.updated).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) + ')' : '') +
+      '. This device has its own set of ' + state.tiles.length + '. Which should both devices use?';
+    renderSyncUI(); setSyncStatus('', '');
+  } catch (e) {
+    const [k, t] = explainSyncError(e);
+    if (e.status === 401) { setSyncStatus('err', 'GitHub rejected that token. Check you copied all of it, then try again.'); }
+    else setSyncStatus(k || 'err', t);
+    sync = null; syncBlocked = false;
+  } finally { btn.disabled = false; }
+}
+$('#syncForm').addEventListener('submit', e => { e.preventDefault(); connectSync($('#sToken').value); });
+$('#useRemote').addEventListener('click', () => {
+  if (!pendingChoice) return;
+  adoptRemote(pendingChoice.remote); finishConnect();
+});
+$('#useLocal').addEventListener('click', async () => {
+  if (!pendingChoice) return;
+  state.updated = Date.now(); save({ touch: false });
+  try { await pushState(); finishConnect(); } catch (e) { const [k, t] = explainSyncError(e); setSyncStatus(k || 'err', t); }
+});
+$('#syncNowBtn').addEventListener('click', () => { syncBlocked = false; syncNow(); });
+$('#disconnectBtn').addEventListener('click', () => {
+  sync = null; saveSyncKey(); clearTimeout(syncTimer); syncBlocked = false; pendingChoice = null;
+  $('#sToken').value = ''; renderSyncUI(); setSyncStatus('', 'Disconnected. Your gist stays on GitHub; delete it there if you no longer want it.');
+});
+
 /* ================= wire up ================= */
 $('#settingsBtn').addEventListener('click', openSettings);
 $('#profileBtn').addEventListener('click', openSettings);
@@ -662,12 +837,13 @@ window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferr
 $('#installBtn').addEventListener('click', async () => { if (!deferredInstall) return; deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; $('#installRow').hidden = true; });
 window.addEventListener('appinstalled', () => { $('#installRow').hidden = true; });
 
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); const c = readWx(); if (!c || Date.now() - c.t > 15 * 60e3) loadWeather(); } });
-window.addEventListener('online', () => loadWeather(true));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); syncNow(); const c = readWx(); if (!c || Date.now() - c.t > 15 * 60e3) loadWeather(); } });
+window.addEventListener('online', () => { loadWeather(true); syncNow(); });
 
 hydrateIcons(); buildPickers(); applyLocation(); renderApps(); tick();
 setInterval(tick, 1000);
 loadWeather(); setInterval(() => loadWeather(), 30 * 60e3);
+renderSyncUI(); syncNow(); setInterval(() => { if (!document.hidden) syncNow(); }, 5 * 60e3);
 
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
