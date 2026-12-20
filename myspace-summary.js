@@ -29,6 +29,14 @@
  */
 (function () {
   'use strict';
+  // When an app is shown inside the dashboard's viewer, mark <html class="myspace-embedded"> so the app can drop
+  // any extra top/bottom padding it adds for standalone mode or phone notches, e.g.
+  //   html.myspace-embedded .app-header { padding-top: 0; }
+  try {
+    if (window.parent !== window && window.parent.document.title === 'MySpace' && window.parent.document.getElementById('viewer')) {
+      document.documentElement.classList.add('myspace-embedded');
+    }
+  } catch (e) { /* not embedded, or a different address */ }
   async function publish(name, summary, opts) {
     opts = opts || {};
     if (!/^[a-z0-9-]{1,40}$/i.test(String(name))) return { ok: false, reason: 'bad-name' };

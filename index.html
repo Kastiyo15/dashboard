@@ -204,6 +204,14 @@ textarea{min-height:92px;resize:vertical;font:12px/1.4 ui-monospace,SFMono-Regul
 .sep{border:0;border-top:1px solid var(--line);margin:18px 0}
 [hidden]{display:none!important}
 
+/* ---------- transfer sign-ins ---------- */
+.xitem{display:flex;align-items:center;gap:10px;padding:7px 0;font-size:13px;border-bottom:1px solid var(--line)}
+.xitem:last-child{border-bottom:0}
+.xitem input{accent-color:var(--gold);width:17px;height:17px;flex:none}
+.xitem code{font:12px ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere}
+.xitem small{margin-left:auto;color:var(--sub);white-space:nowrap}
+#xferList{margin:4px 0 8px;max-height:210px;overflow:auto}
+
 /* ---------- in-dashboard app viewer ---------- */
 html.viewing,html.viewing body{overflow:hidden}
 .viewer{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;background:var(--bg)}
@@ -216,8 +224,10 @@ html.viewing,html.viewing body{overflow:hidden}
 .vtitle svg{width:22px;height:22px;flex:none}
 .vtitle #vName{overflow:hidden;text-overflow:ellipsis}
 .vacts{display:flex;gap:8px}
-.viewer-body{position:relative;flex:1;min-height:0;background:#fff}
-.viewer-body iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+.viewer-body{position:relative;flex:1;min-height:0;background:var(--bg)}
+/* The frame stops short of the home bar and the notch sides, so an app never sits under them
+   (and never double-pads for them). The strip left behind matches the dashboard bar. */
+.viewer-body iframe{position:absolute;top:0;left:env(safe-area-inset-left);width:calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right));height:calc(100% - env(safe-area-inset-bottom));border:0;background:#fff}
 .vloading{position:absolute;inset:0;display:grid;place-items:center;background:var(--bg);color:var(--sub);font-size:15px;z-index:1}
 .vslow{position:absolute;z-index:2;left:12px;right:12px;bottom:max(14px,env(safe-area-inset-bottom));padding:12px 14px;border:1px solid var(--gold-line);border-radius:14px;background:rgba(8,22,14,.95);font-size:14px;line-height:1.4;box-shadow:0 8px 30px rgba(0,0,0,.45)}
 .vslow a{color:var(--gold)}
@@ -242,7 +252,7 @@ select{width:100%;padding:11px 12px;background:var(--field);border:1px solid #2d
   .temp{font-size:52px}
   .cond{font-size:16px;margin:0;text-align:right}
   .wx-extra{grid-column:1/-1;margin-top:6px}
-  .wrap{padding:0 16px 28px}
+  .wrap{padding:0 16px max(28px,env(safe-area-inset-bottom))}
   .forecast{padding:12px 2px}
   .daybox{padding:2px 1px;gap:7px}
   .dn{font-size:13px}
@@ -384,6 +394,27 @@ select{width:100%;padding:11px 12px;background:var(--field);border:1px solid #2d
       <div class="row"><button class="smallbtn" type="button" id="useRemote">Use the GitHub version</button><button class="smallbtn" type="button" id="useLocal">Use this device’s version</button></div>
     </div>
     <div class="msg" id="syncMsg" role="status"></div>
+  </div>
+
+  <hr class="sep">
+  <div class="field" id="xferField">
+    <span class="fieldlabel">Move sign-ins to another device</span>
+    <p class="lead" style="margin-bottom:10px">Every installed app (home-screen app, desktop app, another browser) keeps its own storage, so a new one starts signed out. Make an encrypted code here and paste it there. Apps on your github.io address that keep a sign-in in this browser can come too.</p>
+    <div class="row" style="flex-wrap:wrap"><button class="smallbtn" type="button" id="xferMake">Create a transfer code</button><button class="smallbtn" type="button" id="xferUse">I have a code</button></div>
+    <div class="choice" id="xferMakePanel" hidden>
+      <p>Choose what to include. Names only are shown, never the values.</p>
+      <div id="xferList"></div>
+      <label class="field" style="margin-top:8px"><span>Passphrase (8 or more characters). You will need it on the other device.</span><input type="password" id="xferPass" autocomplete="new-password" spellcheck="false"></label>
+      <button class="smallbtn" type="button" id="xferCreate">Create code</button>
+      <textarea id="xferOut" readonly hidden aria-label="Transfer code" style="margin-top:10px"></textarea>
+      <button class="smallbtn" type="button" id="xferCopy" hidden style="margin-top:8px">Copy code</button>
+    </div>
+    <div class="choice" id="xferUsePanel" hidden>
+      <label class="field"><span>Paste the code</span><textarea id="xferIn" spellcheck="false" aria-label="Transfer code to import"></textarea></label>
+      <label class="field"><span>Passphrase</span><input type="password" id="xferPass2" autocomplete="off" spellcheck="false"></label>
+      <button class="smallbtn" type="button" id="xferImport">Unlock and import</button>
+    </div>
+    <div class="msg" id="xferMsg" role="status"></div>
   </div>
 
   <hr class="sep">
@@ -760,6 +791,7 @@ $('#tileDelete').addEventListener('click', () => {
 const setDlg = $('#setDialog');
 function exportText() { return JSON.stringify({ app: 'myspace', v: 1, updated: state.updated, name: state.name, location: state.location, tiles: state.tiles }); }
 function openSettings() {
+  resetTransfer();
   $('#sName').value = state.name; $('#sSearch').value = ''; $('#sResults').replaceChildren();
   $('#locMsg').textContent = ''; $('#locMsg').className = 'msg';
   $('#dataMsg').textContent = ''; $('#dataMsg').className = 'msg';
@@ -1052,6 +1084,106 @@ $('#disconnectBtn').addEventListener('click', () => {
   $('#sToken').value = ''; renderSyncUI(); setSyncStatus('', 'Disconnected. Your gist stays on GitHub; delete it there if you no longer want it.');
 });
 
+/* ================= move sign-ins to another device ================= */
+// Builds one code that is encrypted with a passphrase (PBKDF2 + AES-GCM, in this browser). Nothing is uploaded.
+const OWN_KEYS = new Set(['myspace.v1', 'myspace.wx.v1', 'myspace.sum.v1']); // layout, weather and summaries are rebuilt by sync
+const LIKELY_SECRET = /token|secret|auth|key|pat|gist|api|login|session|credential/i;
+const MAX_ITEM = 20000;
+const toB64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const fromB64 = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+async function deriveKey(pass, salt) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 250000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function sealItems(items, pass) {
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await deriveKey(pass, salt), new TextEncoder().encode(JSON.stringify({ v: 1, items }))));
+  const all = new Uint8Array(28 + ct.length); all.set(salt, 0); all.set(iv, 16); all.set(ct, 28);
+  return 'MS1.' + toB64(all);
+}
+async function openCode(code, pass) {
+  code = code.trim().replace(/\s+/g, '');
+  if (!code.startsWith('MS1.')) throw new Error('format');
+  let all; try { all = fromB64(code.slice(4)); } catch (e) { throw new Error('format'); }
+  if (all.length < 45) throw new Error('format');
+  const key = await deriveKey(pass, all.slice(0, 16));
+  let pt; try { pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(16, 28) }, key, all.slice(28)); } catch (e) { throw new Error('passphrase'); }
+  const o = JSON.parse(new TextDecoder().decode(pt));
+  if (!o || o.v !== 1 || !o.items || typeof o.items !== 'object') throw new Error('format');
+  return o.items;
+}
+const niceSize = n => n < 1000 ? n + ' B' : (n / 1000).toFixed(1) + ' KB';
+function transferCandidates() {
+  const out = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i); if (OWN_KEYS.has(k)) continue;
+      const size = (localStorage.getItem(k) || '').length;
+      out.push({ k, size, pre: k === SYNCKEY || LIKELY_SECRET.test(k), tooBig: size > MAX_ITEM });
+    }
+  } catch (e) {}
+  return out.sort((a, b) => (b.pre - a.pre) || a.k.localeCompare(b.k));
+}
+function resetTransfer() {
+  ['#xferMakePanel', '#xferUsePanel', '#xferOut', '#xferCopy'].forEach(id => { const n = $(id); if (n) n.hidden = true; });
+  ['#xferPass', '#xferPass2', '#xferIn', '#xferOut'].forEach(id => { const n = $(id); if (n) n.value = ''; });
+  const m = $('#xferMsg'); if (m) { m.textContent = ''; m.className = 'msg'; }
+}
+$('#xferMake').addEventListener('click', () => {
+  resetTransfer(); const list = $('#xferList'); list.replaceChildren();
+  const cands = transferCandidates();
+  if (!cands.length) { setMsg('#xferMsg', 'Nothing to move yet. Connect GitHub sync (or sign in to an app on this address) first.'); return; }
+  cands.forEach(c => {
+    const row = el('label', 'xitem'), cb = document.createElement('input'); cb.type = 'checkbox'; cb.dataset.k = c.k; cb.checked = c.pre && !c.tooBig; cb.disabled = c.tooBig;
+    const name = el('code', null, c.k === SYNCKEY ? c.k + ' (your GitHub sync connection)' : c.k);
+    row.append(cb, name, el('small', null, c.tooBig ? 'too large' : niceSize(c.size))); list.append(row);
+  });
+  $('#xferMakePanel').hidden = false;
+});
+$('#xferUse').addEventListener('click', () => { resetTransfer(); $('#xferUsePanel').hidden = false; $('#xferIn').focus(); });
+$('#xferCreate').addEventListener('click', async () => {
+  if (!(window.crypto && crypto.subtle)) { setMsg('#xferMsg', 'This browser cannot encrypt here. Open the dashboard over https and try again.', 'err'); return; }
+  const pass = $('#xferPass').value;
+  if (pass.length < 8) { setMsg('#xferMsg', 'Use a passphrase of at least 8 characters.', 'err'); return; }
+  const items = {}; let total = 0;
+  $('#xferList').querySelectorAll('input:checked').forEach(cb => { const v = localStorage.getItem(cb.dataset.k); if (v != null) { items[cb.dataset.k] = v; total += v.length; } });
+  if (!Object.keys(items).length) { setMsg('#xferMsg', 'Tick at least one item to include.', 'err'); return; }
+  if (total > 150000) { setMsg('#xferMsg', 'That is too much to fit in a code. Untick some items.', 'err'); return; }
+  const btn = $('#xferCreate'); btn.disabled = true; setMsg('#xferMsg', 'Locking…');
+  try {
+    const code = await sealItems(items, pass);
+    $('#xferOut').value = code; $('#xferOut').hidden = false; $('#xferCopy').hidden = false;
+    setMsg('#xferMsg', Object.keys(items).length + ' item(s) locked. Send the code to yourself, import it on the other device with your passphrase, then delete the message.', 'ok');
+  } catch (e) { setMsg('#xferMsg', 'Could not create the code.', 'err'); }
+  finally { btn.disabled = false; }
+});
+$('#xferCopy').addEventListener('click', async () => {
+  const ta = $('#xferOut');
+  try { await navigator.clipboard.writeText(ta.value); setMsg('#xferMsg', 'Copied. Paste it on your other device under “I have a code”.', 'ok'); }
+  catch (e) { ta.hidden = false; ta.select(); setMsg('#xferMsg', 'Selected. Copy it with Ctrl+C (or the copy option).'); }
+});
+$('#xferImport').addEventListener('click', async () => {
+  if (!(window.crypto && crypto.subtle)) { setMsg('#xferMsg', 'This browser cannot decrypt here. Open the dashboard over https and try again.', 'err'); return; }
+  const code = $('#xferIn').value, pass = $('#xferPass2').value;
+  if (!code.trim() || !pass) { setMsg('#xferMsg', 'Paste the code and enter its passphrase.', 'err'); return; }
+  const btn = $('#xferImport'); btn.disabled = true; setMsg('#xferMsg', 'Unlocking…');
+  try {
+    const items = await openCode(code, pass), names = [];
+    for (const [k, v] of Object.entries(items).slice(0, 60)) {
+      if (typeof k !== 'string' || k.length > 200 || typeof v !== 'string' || v.length > MAX_ITEM || OWN_KEYS.has(k)) continue;
+      localStorage.setItem(k, v); names.push(k);
+    }
+    if (!names.length) { setMsg('#xferMsg', 'The code was valid but held nothing this app can import.', 'err'); return; }
+    if (names.includes(SYNCKEY)) {
+      try { const x = JSON.parse(localStorage.getItem(SYNCKEY)); if (x && x.token && x.gistId) { sync = x; syncBlocked = false; pendingChoice = null; renderSyncUI(); syncNow(); } } catch (e) {}
+    }
+    $('#xferIn').value = ''; $('#xferPass2').value = '';
+    setMsg('#xferMsg', 'Imported ' + names.length + ' item(s). ' + (names.includes(SYNCKEY) ? 'Sync is connecting. ' : '') + 'Open your apps again to pick up their sign-ins.', 'ok');
+  } catch (e) {
+    setMsg('#xferMsg', e.message === 'passphrase' ? 'That passphrase does not unlock this code. Check it and try again.' : 'That does not look like a transfer code. Paste the whole thing.', 'err');
+  } finally { btn.disabled = false; }
+});
+
 /* ================= in-dashboard app viewer ================= */
 // Apps open in a full-screen layer over the dashboard, with a bar to get back. Works the same in the phone app,
 // the desktop app and the .exe. GitHub Pages only lets a page be framed by the same address (YOURNAME.github.io),
@@ -1070,6 +1202,47 @@ function attachLaunch(a, t) {
     if (opensInside(t)) { e.preventDefault(); openViewer(t); }
   });
 }
+// The viewer already keeps the app clear of the notch and the home bar, but browsers still report the phone's full
+// safe-area sizes inside the frame, so an app that pads for them would pad twice. For apps on our own address we can
+// read their styles, so we override just those safe-area values with 0. (Other addresses can't be read, and don't need it.)
+const HAS_ENV = /safe-area-inset/i, ENV_RE = /env\(\s*safe-area-inset-(?:top|right|bottom|left)\s*(?:,[^)]*)?\)/gi;
+const zeroEnv = t => t.replace(ENV_RE, '0px');
+function safeAreaOverrides(rules) {
+  let out = '';
+  for (const r of rules) {
+    if (r.type === 1) { // a normal style rule
+      const decls = r.style.cssText.split(/;(?![^(]*\))/).map(d => d.trim()).filter(d => HAS_ENV.test(d));
+      if (decls.length) out += r.selectorText + '{' + decls.map(d => zeroEnv(d).replace(/\s*!important\s*$/i, '') + ' !important').join(';') + '}';
+    } else if ((r.type === 4 || r.type === 12) && r.cssRules) { // @media / @supports
+      const inner = safeAreaOverrides(r.cssRules);
+      if (inner) out += (r.type === 4 ? '@media ' + r.media.mediaText : '@supports ' + r.conditionText) + '{' + inner + '}';
+    }
+  }
+  return out;
+}
+function trimSafeArea(frame) {
+  let doc; try { doc = frame.contentDocument; } catch (e) { return; }
+  if (!doc || !doc.documentElement || doc.querySelector('meta[name="myspace-safe-area"][content="keep"]')) return;
+  const apply = () => {
+    let css = '';
+    for (const sheet of doc.styleSheets) {
+      if (sheet.ownerNode && sheet.ownerNode.id === 'myspace-nosafe') continue;
+      try { css += safeAreaOverrides(sheet.cssRules); } catch (e) { /* a sheet from another address can't be read */ }
+    }
+    doc.querySelectorAll('[style*="safe-area"]').forEach(n => n.setAttribute('style', zeroEnv(n.getAttribute('style'))));
+    let tag = doc.getElementById('myspace-nosafe');
+    if (!css) { if (tag) tag.remove(); return; }
+    if (!tag) { tag = doc.createElement('style'); tag.id = 'myspace-nosafe'; (doc.head || doc.documentElement).append(tag); }
+    if (tag.textContent !== css) tag.textContent = css;
+  };
+  apply();
+  // apps that add styles later (after load) get trimmed too
+  try {
+    let t; const Obs = frame.contentWindow.MutationObserver;
+    new Obs(muts => { if (muts.some(m => [...m.addedNodes].some(n => /^(STYLE|LINK)$/.test(n.nodeName) && n.id !== 'myspace-nosafe'))) { clearTimeout(t); t = setTimeout(apply, 120); } })
+      .observe(doc.documentElement, { childList: true, subtree: true });
+  } catch (e) {}
+}
 function armSlowHint() { clearTimeout(viewerTimer); viewerTimer = setTimeout(() => { if (!$('#vLoading').hidden) $('#vSlow').hidden = false; }, 7000); }
 function removeFrame() { clearTimeout(viewerTimer); if (viewerFrame) { viewerFrame.remove(); viewerFrame = null; } }
 function openViewer(t) {
@@ -1083,7 +1256,7 @@ function openViewer(t) {
   f.title = t.name;
   f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals');
   f.setAttribute('allow', 'clipboard-write; fullscreen');
-  f.addEventListener('load', () => { $('#vLoading').hidden = true; $('#vSlow').hidden = true; clearTimeout(viewerTimer); });
+  f.addEventListener('load', () => { try { trimSafeArea(f); } catch (e) {} $('#vLoading').hidden = true; $('#vSlow').hidden = true; clearTimeout(viewerTimer); });
   f.src = t.url; viewerFrame = f; $('#vBody').append(f);
   viewerEl.hidden = false; document.documentElement.classList.add('viewing');
   history.pushState({ viewer: t.id }, '', '#app-' + t.id); // so the phone's back gesture returns to the dashboard
@@ -1128,6 +1301,7 @@ window.addEventListener('online', () => { loadWeather(true); syncNow(); refreshS
 hydrateIcons(); buildPickers(); applyLocation(); renderApps(); tick();
 setInterval(tick, 1000);
 loadWeather(); setInterval(() => loadWeather(), 30 * 60e3);
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); // ask the browser not to evict our data
 renderSyncUI(); syncNow(); refreshSummaries();
 setInterval(() => { if (!document.hidden) { syncNow(); refreshSummaries(); } }, 5 * 60e3);
 

@@ -26,3 +26,14 @@ Automatic = inside when the app is on the same address as the dashboard (YOURNAM
 because GitHub Pages only allows a page to be shown inside another page from the same address.
 An app can return to the dashboard with:  parent.postMessage({ type: 'myspace:close' }, location.origin)
 Ctrl/Cmd/Shift-click on a tile still opens it in a new tab.
+
+## Phone notch and home bar
+The viewer keeps apps clear of the notch and home bar. Browsers still report the phone's full safe-area sizes inside the frame,
+so for apps on the same address the dashboard overrides their `env(safe-area-inset-*)` values with 0 while they are inside the viewer.
+Opt out per app with `<meta name="myspace-safe-area" content="keep">`. Apps that include myspace-summary.js also get
+`<html class="myspace-embedded">` when shown in the viewer, for any other padding tweaks (for example `@media (display-mode: standalone)` rules).
+
+## Move sign-ins to another device
+Settings -> "Move sign-ins to another device". Every installed app (home-screen app, desktop app, another browser) has its own storage.
+Create an encrypted code (passphrase, AES-GCM) from a device that is signed in, paste it on the new one. It can include the GitHub sync
+connection and any sign-in kept in localStorage by apps on the same address. Nothing is uploaded.
