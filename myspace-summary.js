@@ -19,6 +19,7 @@
  *   progress  { label, percent }        a bar, 0 to 100
  *   stats     [{ label, value }, ...]   up to 3 small counts
  *   trend     [numbers]                 a mini line chart
+ *   recent    { label, title, rating }  latest item, e.g. { label:'Recent review', title:'Severance', rating:'9.0' }
  *   note      "short text"              one line of detail
  *   updated   ISO date                  optional; defaults to now
  *
