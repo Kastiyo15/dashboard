@@ -1,0 +1,678 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MySpace</title>
+<meta name="description" content="Personal dashboard">
+<meta name="theme-color" content="#101714">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="MySpace">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+:root{
+  --bg:#101714; --side:#131d18; --panel:#1b2922; --panel-hover:#21332a;
+  --ink:#f3f4ef; --sub:#a9b8ad; --line:#304138; --gold:#e6c584; --field:#121b16;
+  --radius:14px; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%}
+h1,h2,h3,p{margin:0}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.muted{color:var(--sub)}
+
+/* ---------- layout ---------- */
+.shell{display:grid;grid-template-columns:200px minmax(0,1fr);min-height:100vh;min-height:100dvh}
+aside{position:sticky;top:0;height:100vh;height:100dvh;background:var(--side);border-right:1px solid var(--line);padding:24px 14px;display:flex;flex-direction:column;gap:26px;overflow:auto}
+.brand{display:flex;align-items:center;gap:10px;padding-left:6px;font-size:18px;font-weight:650;letter-spacing:-.6px}
+.mark{width:32px;height:32px;background:var(--gold);color:#16251b;border-radius:10px;display:grid;place-items:center}
+.mark svg{width:18px;height:18px}
+.navtitle{color:#91a497;font-size:12px;margin:0 0 8px 9px}
+.navitem{display:flex;align-items:center;gap:10px;width:100%;padding:10px 9px;margin:2px 0;border:0;border-radius:8px;background:none;color:var(--sub);text-align:left;text-decoration:none;font-size:14px}
+.navitem:hover{background:#28372e;color:var(--ink)}
+.navitem.active{background:#273a2d;color:var(--gold);font-weight:600}
+.navitem span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.profile{margin-top:auto;display:flex;align-items:center;gap:10px;padding:16px 8px 4px;border:0;border-top:1px solid var(--line);background:none;color:var(--sub);text-align:left;width:100%}
+.profile:hover{color:var(--ink)}
+.avatar{border-radius:50%;width:32px;height:32px;display:grid;place-items:center;background:#314d3e;color:#d9eadf;font-weight:650;flex:none}
+
+main{padding:28px 28px 32px;min-width:0}
+.wrap{max-width:1120px;margin:0 auto}
+.header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:22px}
+.header h1{font-size:28px;line-height:1.2;font-weight:650;letter-spacing:-1px}
+.header .sub{margin-top:5px;font-size:13px}
+.header-actions{display:flex;gap:8px;align-items:center}
+.date{font-size:13px;color:var(--sub);margin-right:6px;white-space:nowrap}
+
+.smallbtn{display:inline-flex;align-items:center;gap:7px;background:#293d30;border:1px solid #3b5142;border-radius:8px;padding:8px 12px;font-size:13px;color:var(--ink)}
+.smallbtn:hover{background:#3a5142}
+.smallbtn.on{background:var(--gold);border-color:var(--gold);color:#16251b;font-weight:600}
+.smallbtn.icononly{padding:8px}
+.smallbtn svg{width:16px;height:16px}
+
+/* ---------- clock + weather ---------- */
+.top{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.6fr);gap:14px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px;min-width:0}
+.clock{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;min-height:220px;background:radial-gradient(ellipse at 0% 100%,#294637 0%,#24392d 37%,#1b2b23 83%)}
+.clock:after{content:"";position:absolute;width:190px;height:190px;right:-96px;bottom:-96px;border:1px solid #9fbc9b19;border-radius:50%;box-shadow:0 0 0 18px #9fbc9b0b,0 0 0 36px #9fbc9b08;pointer-events:none}
+.label{display:flex;align-items:center;gap:7px;color:var(--sub);font-size:13px}
+.label svg{width:15px;height:15px}
+.time{font-size:clamp(44px,6vw,72px);line-height:1;letter-spacing:-3px;font-weight:550;font-variant-numeric:tabular-nums;margin:10px 0 8px}
+.clock .day{font-size:15px;color:#d6e5d8}
+.clock .where{display:flex;align-items:center;gap:6px;color:var(--sub);font-size:13px}
+.clock .where svg{width:14px;height:14px}
+
+.wx-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.wx-head h2{font-size:15px;font-weight:650}
+.loc-btn{display:inline-flex;align-items:center;gap:6px;margin:3px 0 0 -4px;padding:3px 4px;border:0;border-radius:6px;background:none;color:var(--sub);font-size:13px}
+.loc-btn:hover{color:var(--gold)}
+.loc-btn svg{width:13px;height:13px}
+.wx-now{display:flex;align-items:center;gap:12px;margin:14px 0 16px}
+.wx-now .big{color:var(--gold)}
+.wx-now .big svg{width:42px;height:42px;stroke-width:1.5}
+.temp{font-size:34px;letter-spacing:-1.4px;font-weight:600;line-height:1}
+.cond{font-size:13px;color:var(--sub);margin-top:5px}
+.wx-extra{margin-left:auto;text-align:right;font-size:12px;color:var(--sub);line-height:1.6}
+.forecast{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;padding-top:12px;border-top:1px solid var(--line)}
+.daybox{border-radius:9px;padding:7px 2px;display:flex;flex-direction:column;gap:5px;align-items:center;font-size:12px;line-height:1.2}
+.daybox.today{background:#32483a}
+.daybox svg{width:22px;height:22px;color:#d3dfd3;stroke-width:1.6}
+.daybox.sunny svg{color:var(--gold)}
+.daybox .hi{font-size:13px;font-weight:600}
+.daybox .lo{color:var(--sub)}
+.daybox .rain{color:#9ec6dd;font-size:11px;min-height:1.2em}
+.wx-msg{padding:18px 0 4px;color:var(--sub);font-size:13px}
+.wx-msg button{margin-left:8px}
+
+/* ---------- apps ---------- */
+.sectionhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:28px 0 12px}
+.sectionhead h2{font-size:17px;font-weight:650}
+.sectionhead .acts{display:flex;gap:8px}
+.apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.tile-wrap{display:flex;flex-direction:column;gap:8px;min-width:0}
+.tile{display:flex;flex-direction:column;justify-content:space-between;gap:28px;width:100%;min-height:158px;padding:17px;text-align:left;text-decoration:none;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);transition:background .15s,border-color .15s}
+.tile:hover{background:var(--panel-hover);border-color:#3f574a}
+.tile-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.tile-icon{width:46px;height:46px;border-radius:12px;display:grid;place-items:center}
+.tile-icon svg{width:24px;height:24px}
+.tile-go{color:var(--sub);display:flex;align-items:center;gap:6px;font-size:12px;padding-top:4px}
+.tile-go svg{width:18px;height:18px}
+.tile:hover .tile-go{color:var(--gold)}
+.tile.nolink .tile-go{border:1px dashed #4a6253;border-radius:99px;padding:3px 9px}
+.tile h3{font-size:18px;font-weight:640;letter-spacing:-.3px;line-height:1.2;overflow-wrap:anywhere}
+.tile p{font-size:13px;color:var(--sub);margin-top:4px;overflow-wrap:anywhere}
+.addtile{min-height:158px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:#16221b;border:1px dashed #405347;border-radius:var(--radius);color:var(--sub);font-size:14px}
+.addtile:hover{background:#203228;color:var(--gold)}
+.addtile svg{width:24px;height:24px}
+.reorder{display:none;justify-content:center;gap:8px}
+.editing .reorder{display:flex}
+.editing .tile{border-style:dashed;border-color:#5b7566}
+.footer{display:flex;align-items:center;gap:7px;margin-top:26px;color:#7f9187;font-size:12px}
+.footer svg{width:13px;height:13px}
+
+/* ---------- dialogs ---------- */
+dialog{width:min(480px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:22px;background:var(--side);color:var(--ink);border:1px solid var(--line);border-radius:16px}
+dialog::backdrop{background:rgba(0,0,0,.62)}
+dialog h2{font-size:19px;font-weight:650;letter-spacing:-.4px;margin-bottom:4px}
+dialog .lead{font-size:13px;color:var(--sub);margin-bottom:16px}
+.field{display:block;margin:0 0 14px}
+.field>span,.fieldlabel{display:block;font-size:13px;color:var(--sub);margin-bottom:6px}
+input[type=text],input[type=url],input[type=search],textarea{width:100%;padding:11px 12px;background:var(--field);border:1px solid #3a4f43;border-radius:9px;color:var(--ink)}
+input::placeholder,textarea::placeholder{color:#6f8176}
+textarea{min-height:92px;resize:vertical;font:12px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace}
+.row{display:flex;gap:8px}
+.row>input{flex:1;min-width:0}
+.picker{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:6px}
+.picker button{height:42px;display:grid;place-items:center;background:var(--field);border:1px solid #3a4f43;border-radius:9px;color:var(--sub)}
+.picker button:hover{color:var(--ink)}
+.picker button[aria-pressed=true]{border-color:var(--gold);color:var(--gold);background:#273a2d}
+.picker svg{width:20px;height:20px}
+.swatches{display:flex;gap:10px;flex-wrap:wrap}
+.swatches button{width:34px;height:34px;border-radius:50%;border:2px solid transparent;display:grid;place-items:center}
+.swatches button[aria-pressed=true]{border-color:var(--ink)}
+.swatches svg{width:16px;height:16px}
+.results{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.results button{text-align:left;padding:10px 12px;background:var(--field);border:1px solid #3a4f43;border-radius:9px}
+.results button:hover{border-color:var(--gold)}
+.msg{font-size:13px;min-height:1.4em;margin-top:6px;color:var(--sub)}
+.msg.err{color:#f0a58f}
+.msg.ok{color:#9fd8b0}
+.actions{display:flex;justify-content:space-between;gap:10px;margin-top:20px;flex-wrap:wrap}
+.actions .right{display:flex;gap:8px;margin-left:auto}
+.primary{background:var(--gold);color:#16251b;border:0;border-radius:9px;padding:10px 16px;font-weight:650}
+.primary:hover{filter:brightness(1.07)}
+.danger{background:none;border:1px solid #6a4a42;color:#f0a58f;border-radius:9px;padding:10px 14px}
+.danger.armed{background:#5a2f27;color:#fff}
+.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
+[hidden]{display:none!important}
+
+/* ---------- phone / small ---------- */
+@media (max-width:860px){
+  .shell{grid-template-columns:minmax(0,1fr)}
+  aside{display:none}
+  main{padding:max(18px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}
+  .header h1{font-size:24px}
+  .date{display:none}
+  .top{grid-template-columns:minmax(0,1fr)}
+  .clock{min-height:0;padding:16px 18px}
+  .clock .label,.clock .where{display:none}
+  .clock .time{font-size:54px;margin:0 0 6px}
+  .apps{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .tile{min-height:146px;padding:15px;gap:22px}
+  .tile h3{font-size:17px}
+  .addtile{min-height:146px}
+  .wx-extra{display:none}
+}
+@media (max-width:340px){ .apps{grid-template-columns:minmax(0,1fr)} }
+@media (prefers-reduced-motion:reduce){ .tile{transition:none} }
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside>
+    <div class="brand"><div class="mark" data-icon="grid"></div><span>MySpace.</span></div>
+    <nav aria-label="Main">
+      <div class="navtitle">Workspace</div>
+      <button class="navitem active" id="navHome" type="button"><span data-icon="dashboard"></span><span>Overview</span></button>
+      <div class="navtitle" style="margin-top:18px">My apps</div>
+      <div id="navApps"></div>
+    </nav>
+    <button class="profile" id="profileBtn" type="button" aria-label="Open settings"><div class="avatar" id="avatar">M</div><span id="profileName">Max</span></button>
+  </aside>
+
+  <main>
+    <div class="wrap">
+      <header class="header">
+        <div>
+          <h1 id="greeting">Hello.</h1>
+          <p class="sub muted">Your personal dashboard</p>
+        </div>
+        <div class="header-actions">
+          <div class="date" id="dateTop"></div>
+          <button class="smallbtn icononly" id="settingsBtn" type="button" aria-label="Settings" data-icon="sliders"></button>
+        </div>
+      </header>
+
+      <div class="top">
+        <section class="panel clock" aria-label="Time">
+          <div class="label"><span data-icon="clock"></span> Time</div>
+          <div>
+            <div class="time" id="clock">--:--</div>
+            <div class="day" id="dayLong"></div>
+          </div>
+          <div class="where"><span data-icon="pin"></span><span id="clockWhere"></span></div>
+        </section>
+
+        <section class="panel" aria-label="Weather">
+          <div class="wx-head">
+            <div>
+              <h2>Weather</h2>
+              <button class="loc-btn" id="locBtn" type="button" aria-label="Change weather location"><span data-icon="pin"></span><span id="locName"></span></button>
+            </div>
+            <span class="muted" style="font-size:12px">Next 7 days</span>
+          </div>
+          <div id="wxBody"><div class="wx-msg">Loading forecast…</div></div>
+        </section>
+      </div>
+
+      <div class="sectionhead">
+        <h2>My apps</h2>
+        <div class="acts">
+          <button class="smallbtn" id="editToggle" type="button" aria-pressed="false"><span data-icon="pencil"></span><span id="editLabel">Edit layout</span></button>
+          <button class="smallbtn" id="addBtn" type="button"><span data-icon="plus"></span> Add app</button>
+        </div>
+      </div>
+      <div class="apps" id="apps"></div>
+
+      <div class="footer"><span data-icon="info"></span><span id="footerNote">Weather by Open-Meteo.</span></div>
+    </div>
+  </main>
+</div>
+
+<!-- Add / edit app -->
+<dialog id="tileDialog" aria-labelledby="tileTitle">
+  <form id="tileForm" novalidate>
+    <h2 id="tileTitle">Add app</h2>
+    <p class="lead">Each app is a button on your dashboard that opens its web address.</p>
+    <label class="field"><span>Name</span><input type="text" id="fName" maxlength="40" placeholder="e.g. Finance tracker" autocomplete="off"></label>
+    <label class="field"><span>Short description (optional)</span><input type="text" id="fSub" maxlength="60" placeholder="e.g. Monthly overview" autocomplete="off"></label>
+    <label class="field"><span>Web address</span><input type="url" id="fUrl" maxlength="500" placeholder="https://yourname.github.io/finance" autocomplete="off" inputmode="url"></label>
+    <div class="field"><span class="fieldlabel">Icon</span><div class="picker" id="fIcons"></div></div>
+    <div class="field"><span class="fieldlabel">Colour</span><div class="swatches" id="fColors"></div></div>
+    <div class="msg err" id="tileMsg" role="alert"></div>
+    <div class="actions">
+      <button type="button" class="danger" id="tileDelete" hidden>Delete app</button>
+      <div class="right">
+        <button type="button" class="smallbtn" id="tileCancel">Cancel</button>
+        <button type="submit" class="primary">Save app</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<!-- Settings -->
+<dialog id="setDialog" aria-labelledby="setTitle">
+  <h2 id="setTitle">Settings</h2>
+  <p class="lead">Saved on this device.</p>
+
+  <label class="field"><span>Your name</span><input type="text" id="sName" maxlength="30" autocomplete="off"></label>
+
+  <hr class="sep">
+  <div class="field">
+    <span class="fieldlabel">Weather location</span>
+    <div class="muted" style="font-size:14px;margin-bottom:10px">Now showing: <strong id="sLoc" style="color:var(--ink)"></strong></div>
+    <form class="row" id="searchForm"><input type="search" id="sSearch" placeholder="Search a town or city" autocomplete="off"><button class="smallbtn" type="submit">Search</button></form>
+    <div class="msg" id="locMsg" role="status"></div>
+    <div class="results" id="sResults"></div>
+    <button class="smallbtn" type="button" id="useHere" style="margin-top:10px"><span data-icon="locate"></span> Use my current location</button>
+  </div>
+
+  <hr class="sep">
+  <div class="field">
+    <span class="fieldlabel">Move your setup to another device</span>
+    <textarea id="sData" spellcheck="false" aria-label="Setup data"></textarea>
+    <div class="row" style="margin-top:8px"><button class="smallbtn" type="button" id="copyData">Copy</button><button class="smallbtn" type="button" id="importData">Import pasted setup</button></div>
+    <div class="msg" id="dataMsg" role="status"></div>
+  </div>
+
+  <div id="installRow" hidden>
+    <hr class="sep">
+    <button class="smallbtn" type="button" id="installBtn"><span data-icon="download"></span> Install as an app on this device</button>
+  </div>
+
+  <div class="actions"><div class="right"><button class="primary" type="button" id="setDone">Done</button></div></div>
+</dialog>
+
+<script>
+(() => {
+'use strict';
+
+/* ================= helpers ================= */
+const KEY = 'myspace.v1', WXKEY = 'myspace.wx.v1';
+const $ = (s, r = document) => r.querySelector(s);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const str = (v, n) => typeof v === 'string' ? v.trim().slice(0, n) : '';
+const pad = n => String(n).padStart(2, '0');
+const uid = () => Math.random().toString(36).slice(2, 9);
+const clone = o => JSON.parse(JSON.stringify(o));
+
+/* ================= icons (inline, no libraries) ================= */
+const ICONS = {
+  grid: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/>',
+  wallet: '<rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M5.5 6V5.2A1.7 1.7 0 0 1 7.2 3.5H17"/><path d="M21 11.5h-4.2a2 2 0 0 0 0 4H21"/><circle cx="17.2" cy="13.5" r=".4"/>',
+  film: '<rect x="3" y="11" width="18" height="9" rx="2"/><path d="M3.3 8.3 19.6 4l.9 3.2L4.2 11.5z"/><path d="M8 6.9l1.7 2.9M12.6 5.7l1.7 2.9"/>',
+  tv: '<rect x="2.5" y="6.5" width="19" height="13" rx="2.2"/><path d="M8 2.8l4 3.7 4-3.7"/>',
+  home: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/>',
+  book: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>',
+  music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+  camera: '<path d="M3 9a2 2 0 0 1 2-2h2l1.5-2.2h7L17 7h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.6"/>',
+  heart: '<path d="M12 20.5S3.5 15 3.5 9.2A4.7 4.7 0 0 1 12 6.8a4.7 4.7 0 0 1 8.5 2.4C20.5 15 12 20.5 12 20.5z"/>',
+  dumbbell: '<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18"/>',
+  code: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>',
+  calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  notes: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+  cart: '<path d="M3 4h2.5l2.2 11h10.6l2-8H6.5"/><circle cx="9" cy="19.5" r="1.3"/><circle cx="17" cy="19.5" r="1.3"/>',
+  plane: '<path d="M21 3 10 14M21 3l-6.5 18-4-7.5L3 9.5z"/>',
+  star: '<path d="M12 3.5l2.7 5.6 6.1.8-4.5 4.2 1.2 6.1-5.5-3-5.5 3 1.2-6.1-4.5-4.2 6.1-.8z"/>'
+};
+const UI = {
+  dashboard: ICONS.grid, plus: '<path d="M12 5v14M5 12h14"/>', pencil: '<path d="M4 20l1-4L16.5 4.5a2 2 0 0 1 3 3L8 19z"/>',
+  arrow: '<path d="M7 17 17 7M8 7h9v9"/>', left: '<path d="m15 18-6-6 6-6"/>', right: '<path d="m9 18 6-6-6-6"/>',
+  sliders: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  pin: '<path d="M12 21s-6.5-5.7-6.5-11a6.5 6.5 0 0 1 13 0c0 5.3-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  locate: '<circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
+  download: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14"/>',
+  // weather
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/>',
+  cloud: '<path d="M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 1 1 0 9z"/>',
+  'cloud-sun': '<path d="M12 2v2M4.9 4.9l1.4 1.4M20 12h2M19.1 4.9l-1.4 1.4M15.9 12.7a4 4 0 0 0-5.9-4.2"/><path d="M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6z"/>',
+  'cloud-rain': '<path d="M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2"/><path d="M16 14v6M8 14v6M12 16v6"/>',
+  'cloud-snow': '<path d="M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2"/><path d="M8 15h.01M8 19h.01M12 17h.01M12 21h.01M16 15h.01M16 19h.01"/>',
+  'cloud-bolt': '<path d="M6 16.3A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 .5 9"/><path d="m13 12-3 5h4l-3 5"/>',
+  'cloud-fog': '<path d="M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2"/><path d="M16 17H7M17 21H9"/>'
+};
+const svg = (name, extra) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"${extra || ''}>${ICONS[name] || UI[name] || ''}</svg>`;
+const iconEl = name => { const t = document.createElement('template'); t.innerHTML = svg(name); return t.content.firstChild; };
+function hydrateIcons(root = document) {
+  root.querySelectorAll('[data-icon]').forEach(n => { if (!n.firstChild || n.dataset.done !== '1') { n.prepend(iconEl(n.dataset.icon)); n.dataset.done = '1'; } });
+}
+
+const COLORS = {
+  green: ['#344d39', '#a8d9b5'], violet: ['#403b4b', '#c7b9e9'], gold: ['#4d4430', '#e6c584'],
+  blue: ['#2f4352', '#a9cfe6'], rose: ['#4d3540', '#e6b3c6'], teal: ['#2c4a48', '#9fdcd3']
+};
+
+/* ================= state ================= */
+const DEFAULTS = {
+  name: 'Max',
+  location: { name: 'Seaford, East Sussex', lat: 50.773, lon: 0.101 },
+  tiles: [
+    { id: 'finance', name: 'Finance tracker', sub: 'Monthly overview', url: '', icon: 'wallet', color: 'green' },
+    { id: 'film', name: 'TV & Film', sub: 'Reviews and watchlist', url: '', icon: 'film', color: 'violet' }
+  ]
+};
+
+function cleanUrl(u) {
+  u = str(u, 500);
+  if (!u) return '';
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(u)) u = 'https://' + u;
+  try { const p = new URL(u); return /^https?:$/.test(p.protocol) ? p.href : ''; } catch (e) { return ''; }
+}
+function sanitize(o) {
+  if (!o || typeof o !== 'object' || !Array.isArray(o.tiles)) return null;
+  const l = o.location || {};
+  const okLoc = typeof l.lat === 'number' && typeof l.lon === 'number' && Math.abs(l.lat) <= 90 && Math.abs(l.lon) <= 180;
+  const location = okLoc ? { name: str(l.name, 80) || 'Custom location', lat: l.lat, lon: l.lon } : clone(DEFAULTS.location);
+  const seen = new Set();
+  const tiles = o.tiles.slice(0, 60).filter(t => t && typeof t === 'object').map(t => {
+    let id = str(t.id, 16) || uid(); if (seen.has(id)) id = uid(); seen.add(id);
+    return { id, name: str(t.name, 40) || 'Untitled', sub: str(t.sub, 60), url: cleanUrl(t.url),
+      icon: ICONS[t.icon] ? t.icon : 'grid', color: COLORS[t.color] ? t.color : 'green' };
+  });
+  return { name: str(o.name, 30) || 'Max', location, tiles };
+}
+function load() {
+  try { const raw = localStorage.getItem(KEY); if (raw) { const s = sanitize(JSON.parse(raw)); if (s) return s; } } catch (e) {}
+  return clone(DEFAULTS);
+}
+let storageOk = true;
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { storageOk = false; updateFooter(); } }
+let state = load();
+let editing = false;
+
+/* ================= clock + greeting ================= */
+const clockEl = $('#clock');
+const fmtLong = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+function tick() {
+  const d = new Date();
+  const hm = pad(d.getHours()) + ':' + pad(d.getMinutes());
+  if (clockEl.textContent !== hm) clockEl.textContent = hm;
+  const day = fmtLong.format(d);
+  if ($('#dayLong').textContent !== day) { $('#dayLong').textContent = day; $('#dateTop').textContent = day; }
+  const h = d.getHours();
+  const g = 'Good ' + (h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening') + ', ' + state.name + '.';
+  if ($('#greeting').textContent !== g) $('#greeting').textContent = g;
+}
+
+/* ================= weather ================= */
+function wxInfo(code, isDay = 1) {
+  if (code === 0 || code === 1) return [code === 0 ? 'Clear' : 'Mostly clear', isDay ? 'sun' : 'moon'];
+  if (code === 2) return ['Partly cloudy', isDay ? 'cloud-sun' : 'cloud'];
+  if (code === 3) return ['Overcast', 'cloud'];
+  if (code === 45 || code === 48) return ['Fog', 'cloud-fog'];
+  if (code >= 51 && code <= 57) return ['Drizzle', 'cloud-rain'];
+  if (code >= 61 && code <= 67) return [code >= 65 ? 'Heavy rain' : 'Rain', 'cloud-rain'];
+  if (code >= 71 && code <= 77) return ['Snow', 'cloud-snow'];
+  if (code >= 80 && code <= 82) return ['Showers', 'cloud-rain'];
+  if (code === 85 || code === 86) return ['Snow showers', 'cloud-snow'];
+  if (code >= 95) return ['Thunderstorm', 'cloud-bolt'];
+  return ['Unknown', 'cloud'];
+}
+const locKey = l => l.lat + ',' + l.lon;
+const readWx = () => { try { return JSON.parse(localStorage.getItem(WXKEY)); } catch (e) { return null; } };
+const writeWx = c => { try { localStorage.setItem(WXKEY, JSON.stringify(c)); } catch (e) {} };
+let lastWxTime = null, wxOffline = false;
+
+function renderWeather(cache, stale) {
+  const { current: c, daily: d } = cache.data;
+  const body = $('#wxBody'); body.replaceChildren();
+  const [txt, ic] = wxInfo(c.weather_code, c.is_day);
+  const now = el('div', 'wx-now');
+  const big = el('div', 'big'); big.append(iconEl(ic));
+  const mid = el('div'); mid.append(el('div', 'temp', Math.round(c.temperature_2m) + '°'), el('div', 'cond', txt));
+  const extra = el('div', 'wx-extra');
+  extra.append('Feels like ' + Math.round(c.apparent_temperature) + '°', document.createElement('br'), 'Wind ' + Math.round(c.wind_speed_10m) + ' km/h');
+  now.append(big, mid, extra);
+  const fc = el('div', 'forecast');
+  d.time.forEach((iso, i) => {
+    const [y, m, dd] = iso.split('-').map(Number);
+    const name = i === 0 ? 'Today' : new Date(y, m - 1, dd).toLocaleDateString('en-GB', { weekday: 'short' });
+    const [, dicon] = wxInfo(d.weather_code[i]);
+    const box = el('div', 'daybox' + (i === 0 ? ' today' : '') + (dicon === 'sun' || dicon === 'cloud-sun' ? ' sunny' : ''));
+    const pp = d.precipitation_probability_max && d.precipitation_probability_max[i];
+    box.append(el('span', 'dayname', name), iconEl(dicon), el('span', 'hi', Math.round(d.temperature_2m_max[i]) + '°'),
+      el('span', 'lo', Math.round(d.temperature_2m_min[i]) + '°'), el('span', 'rain', pp != null && pp >= 10 ? pp + '%' : '\u00a0'));
+    fc.append(box);
+  });
+  body.append(now, fc);
+  lastWxTime = new Date(cache.t); wxOffline = !!stale; updateFooter();
+}
+function wxMessage(text, retry) {
+  const b = $('#wxBody'); b.replaceChildren();
+  const m = el('div', 'wx-msg', text);
+  if (retry) { const r = el('button', 'smallbtn', 'Try again'); r.type = 'button'; r.addEventListener('click', () => loadWeather(true)); m.append(r); }
+  b.append(m);
+}
+function updateFooter() {
+  const bits = ['Weather by Open-Meteo'];
+  if (lastWxTime) bits[0] += ', updated ' + pad(lastWxTime.getHours()) + ':' + pad(lastWxTime.getMinutes()) + (wxOffline ? ' (offline, showing last forecast)' : '');
+  if (!storageOk) bits.push('Changes cannot be saved in this browser mode');
+  $('#footerNote').textContent = bits.join('. ') + '.';
+}
+async function loadWeather(force) {
+  const loc = state.location, key = locKey(loc);
+  let cache = readWx();
+  const have = cache && cache.key === key && cache.data && cache.data.current && cache.data.daily;
+  if (have) { renderWeather(cache, false); if (!force && Date.now() - cache.t < 15 * 60e3) return; }
+  else wxMessage('Loading forecast…');
+  try {
+    const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + loc.lat + '&longitude=' + loc.lon +
+      '&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,is_day' +
+      '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
+      '&timezone=auto&forecast_days=7&wind_speed_unit=kmh';
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const data = await r.json();
+    if (!data.current || !data.daily) throw new Error('Unexpected response');
+    if (key !== locKey(state.location)) return; // location changed while loading
+    cache = { key, t: Date.now(), data }; writeWx(cache); renderWeather(cache, false);
+  } catch (e) {
+    if (key !== locKey(state.location)) return;
+    if (have) renderWeather(cache, true); else wxMessage('Could not load the forecast. Check your connection.', true);
+  }
+}
+function applyLocation() {
+  $('#locName').textContent = state.location.name;
+  $('#clockWhere').textContent = state.location.name;
+  $('#sLoc').textContent = state.location.name;
+}
+
+/* ================= apps ================= */
+const appsEl = $('#apps');
+function launch(t) { if (t.url) window.open(t.url, '_blank', 'noopener'); else openTile(t.id); }
+function tileEl(t, i) {
+  const wrap = el('div', 'tile-wrap');
+  const [bg, fg] = COLORS[t.color];
+  const link = !editing && t.url;
+  const node = link ? el('a', 'tile') : el('button', 'tile' + (!t.url && !editing ? ' nolink' : ''));
+  if (link) { node.href = t.url; node.target = '_blank'; node.rel = 'noopener noreferrer'; }
+  else { node.type = 'button'; node.addEventListener('click', () => openTile(t.id)); }
+  node.setAttribute('aria-label', editing ? 'Edit ' + t.name : t.name);
+  const top = el('div', 'tile-top');
+  const ic = el('span', 'tile-icon'); ic.style.background = bg; ic.style.color = fg; ic.append(iconEl(t.icon));
+  const go = el('span', 'tile-go');
+  if (editing) go.append(iconEl('pencil'));
+  else if (t.url) go.append(iconEl('arrow'));
+  else go.append('Add link');
+  top.append(ic, go);
+  const txt = el('div'); txt.append(el('h3', null, t.name)); if (t.sub) txt.append(el('p', null, t.sub));
+  node.append(top, txt);
+  wrap.append(node);
+  const mv = el('div', 'reorder');
+  [['left', -1, 'Move earlier'], ['right', 1, 'Move later']].forEach(([ico, dir, label]) => {
+    const b = el('button', 'smallbtn icononly'); b.type = 'button'; b.setAttribute('aria-label', label + ': ' + t.name); b.append(iconEl(ico));
+    b.disabled = (dir < 0 && i === 0) || (dir > 0 && i === state.tiles.length - 1);
+    if (b.disabled) b.style.opacity = .35;
+    b.addEventListener('click', () => { const j = i + dir; [state.tiles[i], state.tiles[j]] = [state.tiles[j], state.tiles[i]]; save(); renderApps(); });
+    mv.append(b);
+  });
+  wrap.append(mv);
+  return wrap;
+}
+function renderApps() {
+  appsEl.replaceChildren();
+  appsEl.classList.toggle('editing', editing);
+  state.tiles.forEach((t, i) => appsEl.append(tileEl(t, i)));
+  const add = el('button', 'addtile'); add.type = 'button';
+  add.append(iconEl('plus'), 'Add app'); add.addEventListener('click', () => openTile(null));
+  appsEl.append(add);
+  // sidebar quick links
+  const nav = $('#navApps'); nav.replaceChildren();
+  state.tiles.forEach(t => {
+    const n = t.url ? el('a', 'navitem') : el('button', 'navitem');
+    if (t.url) { n.href = t.url; n.target = '_blank'; n.rel = 'noopener noreferrer'; } else { n.type = 'button'; n.addEventListener('click', () => openTile(t.id)); }
+    n.append(iconEl(t.icon), el('span', null, t.name)); nav.append(n);
+  });
+  const initial = (state.name[0] || 'M').toUpperCase();
+  $('#avatar').textContent = initial; $('#profileName').textContent = state.name;
+  const tg = $('#editToggle'); tg.classList.toggle('on', editing); tg.setAttribute('aria-pressed', editing);
+  $('#editLabel').textContent = editing ? 'Done editing' : 'Edit layout';
+}
+
+/* ---------- add / edit dialog ---------- */
+const tileDlg = $('#tileDialog');
+let editId = null, pickIcon = 'grid', pickColor = 'green', deleteArmed = false;
+function buildPickers() {
+  const ip = $('#fIcons'); ip.replaceChildren();
+  Object.keys(ICONS).forEach(name => {
+    const b = el('button'); b.type = 'button'; b.dataset.v = name; b.setAttribute('aria-label', name); b.append(iconEl(name));
+    b.addEventListener('click', () => { pickIcon = name; syncPickers(); }); ip.append(b);
+  });
+  const cp = $('#fColors'); cp.replaceChildren();
+  Object.keys(COLORS).forEach(name => {
+    const b = el('button'); b.type = 'button'; b.dataset.v = name; b.setAttribute('aria-label', name);
+    b.style.background = COLORS[name][0]; b.style.color = COLORS[name][1]; b.append(iconEl('check'));
+    b.addEventListener('click', () => { pickColor = name; syncPickers(); }); cp.append(b);
+  });
+}
+function syncPickers() {
+  $('#fIcons').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === pickIcon));
+  $('#fColors').querySelectorAll('button').forEach(b => { b.setAttribute('aria-pressed', b.dataset.v === pickColor); b.firstChild.style.display = b.dataset.v === pickColor ? 'block' : 'none'; });
+}
+function openTile(id) {
+  const t = id ? state.tiles.find(x => x.id === id) : null;
+  editId = t ? t.id : null; deleteArmed = false;
+  $('#tileTitle').textContent = t ? 'Edit app' : 'Add app';
+  $('#fName').value = t ? t.name : ''; $('#fSub').value = t ? t.sub : ''; $('#fUrl').value = t ? t.url : '';
+  pickIcon = t ? t.icon : 'grid'; pickColor = t ? t.color : 'green'; syncPickers();
+  $('#tileMsg').textContent = '';
+  const del = $('#tileDelete'); del.hidden = !t; del.textContent = 'Delete app'; del.classList.remove('armed');
+  if (!tileDlg.open) tileDlg.showModal();
+  $('#fName').focus();
+}
+$('#tileForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = str($('#fName').value, 40);
+  const rawUrl = $('#fUrl').value.trim(), url = cleanUrl(rawUrl);
+  if (!name) { $('#tileMsg').textContent = 'Give the app a name.'; $('#fName').focus(); return; }
+  if (rawUrl && !url) { $('#tileMsg').textContent = 'Enter a valid web address, like https://yourname.github.io/finance'; $('#fUrl').focus(); return; }
+  const data = { name, sub: str($('#fSub').value, 60), url, icon: pickIcon, color: pickColor };
+  if (editId) Object.assign(state.tiles.find(x => x.id === editId), data);
+  else state.tiles.push({ id: uid(), ...data });
+  save(); renderApps(); tileDlg.close();
+});
+$('#tileCancel').addEventListener('click', () => tileDlg.close());
+$('#tileDelete').addEventListener('click', () => {
+  const b = $('#tileDelete');
+  if (!deleteArmed) { deleteArmed = true; b.textContent = 'Tap again to delete'; b.classList.add('armed'); return; }
+  state.tiles = state.tiles.filter(x => x.id !== editId); save(); renderApps(); tileDlg.close();
+});
+
+/* ================= settings ================= */
+const setDlg = $('#setDialog');
+function exportText() { return JSON.stringify({ app: 'myspace', v: 1, name: state.name, location: state.location, tiles: state.tiles }); }
+function openSettings() {
+  $('#sName').value = state.name; $('#sSearch').value = ''; $('#sResults').replaceChildren();
+  $('#locMsg').textContent = ''; $('#locMsg').className = 'msg';
+  $('#dataMsg').textContent = ''; $('#dataMsg').className = 'msg';
+  $('#sData').value = exportText(); $('#sLoc').textContent = state.location.name;
+  if (!setDlg.open) setDlg.showModal();
+}
+function setMsg(id, text, kind) { const m = $(id); m.textContent = text; m.className = 'msg' + (kind ? ' ' + kind : ''); }
+function chooseLocation(loc) {
+  state.location = loc; save(); applyLocation(); $('#sData').value = exportText();
+  $('#sResults').replaceChildren(); setMsg('#locMsg', 'Weather location set to ' + loc.name + '.', 'ok'); loadWeather(true);
+}
+$('#sName').addEventListener('input', e => { state.name = str(e.target.value, 30) || 'Max'; save(); renderApps(); tick(); $('#sData').value = exportText(); });
+$('#searchForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const q = $('#sSearch').value.trim(); if (q.length < 2) return;
+  const res = $('#sResults'); res.replaceChildren(); setMsg('#locMsg', 'Searching…');
+  try {
+    const r = await fetch('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(q) + '&count=6&language=en&format=json');
+    if (!r.ok) throw new Error();
+    const list = (await r.json()).results || [];
+    if (!list.length) { setMsg('#locMsg', 'No places found for “' + q + '”. Try a nearby town.', 'err'); return; }
+    setMsg('#locMsg', 'Pick a place:');
+    list.forEach(p => {
+      const label = [p.name, p.admin1, p.country].filter((v, i, a) => v && a.indexOf(v) === i).join(', ');
+      const b = el('button', null, label); b.type = 'button';
+      b.addEventListener('click', () => chooseLocation({ name: label, lat: p.latitude, lon: p.longitude }));
+      res.append(b);
+    });
+  } catch (err) { setMsg('#locMsg', 'Search failed. Check your connection and try again.', 'err'); }
+});
+$('#useHere').addEventListener('click', () => {
+  if (!navigator.geolocation) { setMsg('#locMsg', 'This browser cannot share your location.', 'err'); return; }
+  setMsg('#locMsg', 'Finding your location…');
+  navigator.geolocation.getCurrentPosition(
+    p => chooseLocation({ name: 'Current location', lat: +p.coords.latitude.toFixed(3), lon: +p.coords.longitude.toFixed(3) }),
+    () => setMsg('#locMsg', 'Location was blocked. Allow it in your browser, or search for a town instead.', 'err'),
+    { timeout: 10000, maximumAge: 600000 });
+});
+$('#copyData').addEventListener('click', async () => {
+  const ta = $('#sData'); ta.value = exportText();
+  try { await navigator.clipboard.writeText(ta.value); setMsg('#dataMsg', 'Copied. Paste it into the same box on your other device and press Import.', 'ok'); }
+  catch (e) { ta.select(); setMsg('#dataMsg', 'Selected. Press Ctrl+C (or copy) to copy it.'); }
+});
+$('#importData').addEventListener('click', () => {
+  let parsed;
+  try { parsed = JSON.parse($('#sData').value); } catch (e) { setMsg('#dataMsg', 'That is not a valid setup. Paste the full text you copied.', 'err'); return; }
+  const s = sanitize(parsed);
+  if (!s) { setMsg('#dataMsg', 'That setup is missing its list of apps.', 'err'); return; }
+  state = s; save(); applyLocation(); renderApps(); tick(); loadWeather(true);
+  $('#sName').value = state.name; setMsg('#dataMsg', 'Imported ' + s.tiles.length + ' apps.', 'ok');
+});
+$('#setDone').addEventListener('click', () => setDlg.close());
+
+/* ================= wire up ================= */
+$('#settingsBtn').addEventListener('click', openSettings);
+$('#profileBtn').addEventListener('click', openSettings);
+$('#locBtn').addEventListener('click', () => { openSettings(); setTimeout(() => $('#sSearch').focus(), 0); });
+$('#addBtn').addEventListener('click', () => openTile(null));
+$('#editToggle').addEventListener('click', () => { editing = !editing; renderApps(); });
+$('#navHome').addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+[tileDlg, setDlg].forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); })); // click on backdrop closes
+
+let deferredInstall = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; $('#installRow').hidden = false; });
+$('#installBtn').addEventListener('click', async () => { if (!deferredInstall) return; deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; $('#installRow').hidden = true; });
+window.addEventListener('appinstalled', () => { $('#installRow').hidden = true; });
+
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); const c = readWx(); if (!c || Date.now() - c.t > 15 * 60e3) loadWeather(); } });
+window.addEventListener('online', () => loadWeather(true));
+
+hydrateIcons(); buildPickers(); applyLocation(); renderApps(); tick();
+setInterval(tick, 1000);
+loadWeather(); setInterval(() => loadWeather(), 30 * 60e3);
+
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+})();
+</script>
+</body>
+</html>
