@@ -4,11 +4,19 @@
 /* ================= wire up ================= */
 app.helpers.$('#settingsBtn').addEventListener('click', app.settings.openSettings);
 app.helpers.$('#profileBtn').addEventListener('click', app.settings.openSettings);
-app.helpers.$('#locBtn').addEventListener('click', () => { app.settings.openSettings(); setTimeout(() => app.helpers.$('#sSearch').focus(), 0); });
+app.helpers.$('#locBtn').addEventListener('click', () => { app.settings.openSettings('weather'); setTimeout(() => app.helpers.$('#sSearch').focus(), 0); });
 app.helpers.$('#addBtn').addEventListener('click', () => app.tiles.openTile(null));
 app.helpers.$('#navAdd').addEventListener('click', () => app.tiles.openTile(null));
 app.helpers.$('#editToggle').addEventListener('click', () => { if (!app.store.canEdit()) return; app.store.editing = !app.store.editing; app.tiles.renderApps(); });
 app.helpers.$('#navHome').addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+app.helpers.$('#sideToggle').addEventListener('click', app.display.toggleSidebar);
+app.helpers.$('#sCompact').addEventListener('change', e => app.display.setCompact(e.target.checked));
+app.helpers.$('#sSideCollapsed').addEventListener('change', e => app.display.setSidebar(e.target.checked));
+app.tiles.armButton(app.helpers.$('#resetLayoutBtn'), app.helpers.$('#resetLayoutLabel'), 'Press again to reset', app.tiles.resetLayout);
+app.tiles.armButton(app.helpers.$('#sResetLayout'), app.helpers.$('#sResetLayoutLabel'), 'Press again to reset', () => {
+  const ok = app.tiles.resetLayout();
+  app.widgets.setMessage(app.helpers.$('#layoutMsg'), ok ? 'Layout reset. A recovery copy was saved first.' : 'Could not reset the layout. Nothing was changed.', ok ? 'ok' : 'err');
+});
 [app.tiles.tileDlg, app.settings.setDlg].forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); })); // click on backdrop closes
 
 let deferredInstall = null;
@@ -28,11 +36,12 @@ window.addEventListener('storage', e => {
     app.sync.sync=next;app.sync.pendingChoice=null;app.sync.syncBlocked=false;app.sync.syncRetryAt=0;clearTimeout(app.sync.syncTimer);app.summaries.persistSums();app.summaries.updateLiveTiles();app.sync.renderSyncUI();
     if(app.sync.sync)app.sync.schedulePush();else app.sync.setSyncStatus('','Disconnected in another tab.');
   }
+  if(e.key===app.display.UIKEY)app.display.reload();
   if(e.key===app.sync.SYNC_BACKUP_KEY)app.sync.renderSyncBackups();
   if(e.key===app.settings.SETUP_RECOVERY_KEY)app.settings.renderSetupRecovery();
 });
 
-app.icons.hydrateIcons(); app.tiles.buildPickers(); app.weather.applyLocation(); app.tiles.renderApps(); app.clock.tick();
+app.icons.hydrateIcons(); app.display.init(); app.tiles.buildPickers(); app.weather.applyLocation(); app.tiles.renderApps(); app.clock.tick();
 setInterval(app.clock.tick, 1000);
 app.weather.loadWeather(); setInterval(() => app.weather.loadWeather(), 30 * 60e3);
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); // ask the browser not to evict our data

@@ -26,6 +26,8 @@ const ICONS = {
 const UI = {
   dashboard: ICONS.grid, plus: '<path d="M12 5v14M5 12h14"/>', pencil: '<path d="M4 20l1-4L16.5 4.5a2 2 0 0 1 3 3L8 19z"/>',
   arrow: '<path d="M7 17 17 7M8 7h9v9"/>', reload: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>', left: '<path d="m15 18-6-6 6-6"/>', right: '<path d="m9 18 6-6-6-6"/>',
+  grip: '<circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/>',
+  sidebar: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9.5 4.5v15"/>',
   sliders: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   pin: '<path d="M12 21s-6.5-5.7-6.5-11a6.5 6.5 0 0 1 13 0c0 5.3-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
@@ -56,11 +58,16 @@ const COLORS = {
 };
 const ART_KEYS = ['', 'contour', 'cinema', 'coast'];
 const ART_LABEL = { '': 'None', contour: 'Gold lines', cinema: 'Cinema', coast: 'Coast' };
+// Tile sizes: '' = automatic (wide when the tile shows live data), s = compact, m = standard, l = wide.
+const SIZE_KEYS = ['', 's', 'm', 'l'];
+const SIZE_LABEL = { '': 'Auto', s: 'Small', m: 'Medium', l: 'Large' };
 
 // Module API: shared functions and state only.
 app.icons = {
   ART_KEYS,
   ART_LABEL,
+  SIZE_KEYS,
+  SIZE_LABEL,
   COLORS,
   ICONS,
   hydrateIcons,

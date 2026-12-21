@@ -138,7 +138,7 @@ function mergeConfigs(base, local, remote, prefer = 'local') {
       continue;
     }
     const out = { id };
-    for (const key of ['name','sub','url','icon','color','data','art','open']) out[key] = choose(b[key], l[key], r[key], label + ' · ' + ({sub:'description',url:'web address',data:'live data',art:'background',open:'opening mode'}[key] || key), key);
+    for (const key of ['name','sub','url','icon','color','data','art','open','size']) out[key] = choose(b[key], l[key], r[key], label + ' · ' + ({sub:'description',url:'web address',data:'live data',art:'background',open:'opening mode',size:'tile size'}[key] || key), key);
     merged.set(id, out);
   }
   // Detect conflicting moves among existing apps present on both devices.
@@ -403,7 +403,7 @@ app.helpers.$('#useRemote').addEventListener('click',()=>{if(pendingChoice&&!syn
 app.helpers.$('#useLocal').addEventListener('click',()=>{if(pendingChoice&&!syncBusy)syncNow('local');});
 app.helpers.$('#syncNowBtn').addEventListener('click',()=>{syncBlocked=false;syncNow();});
 app.helpers.$('#disconnectBtn').addEventListener('click',disconnectSync);
-app.helpers.$('#syncNoticeBtn').addEventListener('click',()=>{app.settings.openSettings();app.helpers.$('#syncChoice').scrollIntoView({block:'nearest'});});
+app.helpers.$('#syncNoticeBtn').addEventListener('click',()=>{app.settings.openSettings('sync');app.helpers.$('#syncChoice').scrollIntoView({block:'nearest'});});
 app.helpers.$('#restoreSyncBackup').addEventListener('click',()=>{
   if(!window.confirm('Restore the selected dashboard setup on this device? Your current setup will be backed up and sync will check for conflicts.'))return;
   try{restoreSyncBackup(app.helpers.$('#syncBackupList').value);}catch(e){setSyncStatus('err',e.message);}

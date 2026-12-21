@@ -5,11 +5,16 @@
   --display:"Outfit",system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   --radius:18px; color-scheme:dark;
+  /* type scale: Outfit for names and numbers, system sans for reading text */
+  --fs-xs:12px; --fs-sm:13.5px; --fs-base:15px; --fs-md:17px;
+  --fs-tile:clamp(24px,2.3vw,28px); --fs-section:clamp(30px,3vw,38px);
+  --side-w:232px;
 }
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink)}
-body{font:15px/1.45 var(--sans);-webkit-text-size-adjust:100%}
+body{font:var(--fs-base)/1.5 var(--sans);-webkit-text-size-adjust:100%;font-kerning:normal}
 h1,h2,h3,p{margin:0}
+h1,h2,h3{text-wrap:balance}
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
@@ -17,9 +22,13 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 .muted{color:var(--sub)}
 
 /* ---------- shell + sidebar ---------- */
-.shell{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh;min-height:100dvh}
+.shell{display:grid;grid-template-columns:var(--side-w) minmax(0,1fr);min-height:100vh;min-height:100dvh;transition:grid-template-columns .2s ease}
 aside{position:sticky;top:0;height:100vh;height:100dvh;background:linear-gradient(180deg,#0c1d16,#0a1b15);border-right:1px solid var(--line);padding:30px 16px 22px;display:flex;flex-direction:column;gap:34px;overflow:auto}
+.side-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .brand{font-family:var(--display);font-size:30px;font-weight:500;color:var(--gold);letter-spacing:-.3px;padding-left:10px}
+.brand-mark{display:none}
+.side-toggle{flex:none;width:38px;height:38px;display:grid;place-items:center;border:1px solid transparent;border-radius:10px;background:none;color:var(--sub)}
+.side-toggle:hover{color:var(--gold);background:rgba(236,197,126,.07)}
 .navitem{display:flex;align-items:center;gap:14px;width:100%;padding:12px 14px;margin:5px 0;border:1px solid transparent;border-radius:12px;background:none;color:var(--ink);text-align:left;text-decoration:none;font-size:15px;opacity:.88}
 .navitem svg{color:var(--sub)}
 .navitem:hover{background:rgba(236,197,126,.07);opacity:1}
@@ -29,3 +38,17 @@ aside{position:sticky;top:0;height:100vh;height:100dvh;background:linear-gradien
 .profile{margin-top:auto;display:flex;align-items:center;gap:12px;padding:16px 8px 0;border:0;border-top:1px solid var(--line);background:none;text-align:left;width:100%;font-size:15px}
 .profile:hover{color:var(--gold)}
 .avatar{width:38px;height:38px;border-radius:50%;object-fit:cover;border:1px solid var(--gold-line);flex:none}
+
+/* ---------- collapsed sidebar (icons only): user choice, or automatic at tablet width ---------- */
+html.side-collapsed{--side-w:76px}
+html.side-collapsed aside{padding:26px 10px 22px;gap:26px}
+html.side-collapsed .side-top{flex-direction:column;gap:14px}
+html.side-collapsed .brand{padding-left:0}
+html.side-collapsed .brand-full{display:none}
+html.side-collapsed .brand-mark{display:inline}
+html.side-collapsed .navitem{justify-content:center;padding:12px 0}
+html.side-collapsed .profile{justify-content:center;padding:16px 0 0}
+/* labels stay available to screen readers */
+html.side-collapsed .navitem span:last-child,html.side-collapsed .profile span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+html.rail .side-toggle{display:none}
+@media (prefers-reduced-motion:reduce){ .shell{transition:none} }

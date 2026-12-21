@@ -25,8 +25,8 @@
 <body>
 <div class="shell">
   <aside>
-    <div class="brand">MySpace.</div>
-    <nav aria-label="Main">
+    <div class="side-top"><div class="brand" aria-label="MySpace"><span class="brand-full">MySpace.</span><span class="brand-mark" aria-hidden="true">M.</span></div><button class="side-toggle" id="sideToggle" type="button" aria-label="Collapse sidebar" aria-expanded="true" aria-controls="sideNav" data-icon="sidebar"></button></div>
+    <nav aria-label="Main" id="sideNav">
       <button class="navitem active" id="navHome" type="button"><span data-icon="home"></span><span>Overview</span></button>
       <div id="navApps"></div>
       <button class="navitem" id="navAdd" type="button"><span data-icon="plus"></span><span>Add app</span></button>
@@ -59,6 +59,7 @@
         <h2>My apps</h2>
         <div class="acts">
           <button class="textbtn" id="editToggle" type="button" aria-pressed="false"><span data-icon="pencil"></span><span id="editLabel">Edit layout</span></button>
+          <button class="textbtn" id="resetLayoutBtn" type="button" hidden><span data-icon="reload"></span><span id="resetLayoutLabel">Reset layout</span></button>
           <button class="textbtn gold" id="addBtn" type="button"><span data-icon="plus"></span> Add app</button>
         </div>
       </div>
@@ -74,6 +75,7 @@
   <form id="tileForm" novalidate>
     <h2 id="tileTitle">Add app</h2>
     <p class="lead">Each app is a button on your dashboard that opens its web address.</p>
+    <div class="preview-box"><span class="fieldlabel">Preview</span><div class="tile-preview" id="tilePreview" aria-hidden="true"></div></div>
     <label class="field"><span>Name</span><input type="text" id="fName" maxlength="40" placeholder="e.g. Finance tracker" autocomplete="off"></label>
     <label class="field"><span>Short description (optional)</span><input type="text" id="fSub" maxlength="60" placeholder="e.g. Monthly overview" autocomplete="off"></label>
     <label class="field"><span>Web address</span><input type="url" id="fUrl" maxlength="500" placeholder="https://yourname.github.io/finance" autocomplete="off" inputmode="url"></label>
@@ -82,6 +84,7 @@
     <div class="field"><span class="fieldlabel">Icon</span><div class="picker" id="fIcons"></div></div>
     <div class="field"><span class="fieldlabel">Colour</span><div class="swatches" id="fColors"></div></div>
     <div class="field"><span class="fieldlabel">Background</span><div class="arts" id="fArts"></div></div>
+    <div class="field"><span class="fieldlabel">Size</span><div class="segmented" id="fSizes" role="group" aria-label="Tile size"></div><small class="hint">Auto makes tiles with live data wide and other tiles medium.</small></div>
     <div class="msg err" id="tileMsg" role="alert"></div>
     <div class="actions">
       <button type="button" class="danger" id="tileDelete" hidden>Delete app</button>
@@ -97,10 +100,27 @@
 <dialog id="setDialog" aria-labelledby="setTitle">
   <h2 id="setTitle">Settings</h2>
   <p class="lead">Saved on this device.</p>
-
+  <div class="set-tabs" role="tablist" aria-label="Settings sections">
+    <button class="set-tab" type="button" role="tab" id="tabGeneral" data-tab="general" aria-controls="panelGeneral" aria-selected="true">General</button>
+    <button class="set-tab" type="button" role="tab" id="tabWeather" data-tab="weather" aria-controls="panelWeather" aria-selected="false" tabindex="-1">Weather</button>
+    <button class="set-tab" type="button" role="tab" id="tabSync" data-tab="sync" aria-controls="panelSync" aria-selected="false" tabindex="-1">Sync</button>
+    <button class="set-tab" type="button" role="tab" id="tabBackup" data-tab="backup" aria-controls="panelBackup" aria-selected="false" tabindex="-1">Backup</button>
+  </div>
+  <div class="set-panel" role="tabpanel" id="panelGeneral" aria-labelledby="tabGeneral" tabindex="0">
   <label class="field"><span>Your name</span><input type="text" id="sName" maxlength="30" autocomplete="off"></label>
-
-  <hr class="sep">
+  <div class="field">
+    <span class="fieldlabel">Layout and display</span>
+    <label class="opt"><input type="checkbox" id="sCompact"><span>Compact display<small>Smaller header, tighter spacing. This device only.</small></span></label>
+    <label class="opt" id="sSideRow"><input type="checkbox" id="sSideCollapsed"><span>Collapse the sidebar<small>Show icons only. This device only.</small></span></label>
+    <div class="row" style="margin-top:10px"><button class="smallbtn" type="button" id="sResetLayout"><span data-icon="reload"></span><span id="sResetLayoutLabel">Reset layout</span></button></div>
+    <p class="hint">Reset layout sets every tile size back to Auto and turns off compact display and the collapsed sidebar. Your apps and their order are kept, and a recovery copy is saved first.</p>
+    <div class="msg" id="layoutMsg" role="status"></div>
+  </div>
+  <div id="installRow" hidden>
+    <button class="smallbtn" type="button" id="installBtn"><span data-icon="download"></span> Install as an app on this device</button>
+  </div>
+  </div>
+  <div class="set-panel" role="tabpanel" id="panelWeather" aria-labelledby="tabWeather" tabindex="0" hidden>
   <div class="field">
     <span class="fieldlabel">Weather location</span>
     <div class="muted" style="font-size:14px;margin-bottom:10px">Now showing: <strong id="sLoc" style="color:var(--ink)"></strong></div>
@@ -109,8 +129,8 @@
     <div class="results" id="sResults"></div>
     <button class="smallbtn" type="button" id="useHere" style="margin-top:10px"><span data-icon="locate"></span> Use my current location</button>
   </div>
-
-  <hr class="sep">
+  </div>
+  <div class="set-panel" role="tabpanel" id="panelSync" aria-labelledby="tabSync" tabindex="0" hidden>
   <div class="field" id="syncField">
     <span class="fieldlabel">Sync with GitHub</span>
     <div id="syncOff">
@@ -140,8 +160,8 @@
       <button class="smallbtn" type="button" id="restoreSyncBackup" hidden>Restore selected setup</button>
     </details>
   </div>
-
-  <hr class="sep">
+  </div>
+  <div class="set-panel" role="tabpanel" id="panelBackup" aria-labelledby="tabBackup" tabindex="0" hidden>
   <div class="field" id="xferField">
     <span class="fieldlabel">Move sign-ins to another device</span>
     <p class="lead" style="margin-bottom:10px">Every installed app (home-screen app, desktop app, another browser) keeps its own storage, so a new one starts signed out. Make an encrypted code here and paste it there. Only MySpace, Finance Tracker and TV &amp; Film connection records are supported. App data and saved finance decryption passphrases are not transferred.</p>
@@ -163,8 +183,6 @@
     </div>
     <div class="msg" id="xferMsg" role="status"></div>
   </div>
-
-  <hr class="sep">
   <div class="field">
     <span class="fieldlabel">Backup or manual transfer</span>
     <p class="hint">Setup exports include app links, settings and weather location, but not dedicated sign-in records or summary figures. Keep backup files private.</p>
@@ -175,10 +193,6 @@
     <details style="margin-top:12px"><summary class="hint">Full setup recovery copies</summary><p class="hint">Up to 10 copies on this device, including weather location. Download important copies before clearing browser data.</p><button class="smallbtn" type="button" id="saveSetupCopy">Save current copy</button><p class="hint" id="setupRecoveryEmpty">No saved copies yet.</p><select id="setupRecoveryList" aria-label="Choose setup recovery copy" hidden></select><div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="smallbtn" type="button" id="restoreSetupCopy" hidden>Review restore</button><button class="smallbtn" type="button" id="downloadSetupCopy" hidden>Download copy</button></div></details>
     <div class="msg" id="dataMsg" role="status"></div>
   </div>
-
-  <div id="installRow" hidden>
-    <hr class="sep">
-    <button class="smallbtn" type="button" id="installBtn"><span data-icon="download"></span> Install as an app on this device</button>
   </div>
 
   <div class="actions"><div class="right"><button class="primary" type="button" id="setDone">Done</button></div></div>
@@ -204,6 +218,7 @@
 <script src="js/widgets.js"></script>
 <script src="js/store.js"></script>
 <script src="js/clock.js"></script>
+<script src="js/display.js"></script>
 <script src="js/weather.js"></script>
 <script src="js/tiles.js"></script>
 <script src="js/settings.js"></script>

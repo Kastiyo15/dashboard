@@ -4,41 +4,139 @@
 /* ================= apps ================= */
 const appsEl = app.helpers.$('#apps');
 function launch(t) { if (t.url) window.open(t.url, '_blank', 'noopener'); else openTile(t.id); }
-function tileEl(t, i) {
-  const live = app.summaries.liveEl(t);
-  const wrap = app.helpers.el('div', 'tile-wrap' + (live ? ' live' : ''));
-  wrap.dataset.tileId = t.id;
+// Effective size: an explicit choice wins; Auto = wide with live data, otherwise medium.
+const effectiveSize = (t, live) => t.size || (live ? 'l' : 'm');
+// Shared by real tiles and the dialog preview so both always look the same.
+function fillTile(node, t, live, tail) {
   const fg = app.icons.COLORS[t.color][1];
-  const link = !app.store.editing && t.url;
-  const hl = live ? ' has-live' : '';
-  const node = link ? app.helpers.el('a', 'tile' + hl) : app.helpers.el('button', 'tile' + hl + (!t.url && !app.store.editing ? ' nolink' : ''));
-  if (link) { node.href = t.url; node.target = '_blank'; node.rel = 'noopener noreferrer'; app.viewer.attachLaunch(node, t); }
-  else { node.type = 'button'; node.addEventListener('click', () => openTile(t.id)); }
   if (t.art) node.dataset.art = t.art;
-  node.setAttribute('aria-label', app.store.editing ? 'Edit ' + t.name : t.name);
   const head = app.helpers.el('div', 'tile-head');
   const ic = app.helpers.el('span', 'tile-icon'); ic.style.color = fg; ic.append(app.icons.iconEl(t.icon));
   const go = app.helpers.el('span', 'tile-go');
-  if (app.store.editing) go.append(app.icons.iconEl('pencil'));
-  else if (t.url) go.append(app.icons.iconEl('arrow'));
+  if (tail === 'edit') go.append(app.icons.iconEl('pencil'));
+  else if (tail === 'link') go.append(app.icons.iconEl('arrow'));
   else go.append('Add link');
   head.append(ic, app.helpers.el('h3', null, t.name), go);
   node.append(head);
   if (t.sub) node.append(app.helpers.el('p', 'tile-sub', t.sub));
   if (live) node.append(live);
+}
+function tileEl(t, i) {
+  const live = app.summaries.liveEl(t);
+  const size = effectiveSize(t, live);
+  const wrap = app.helpers.el('div', 'tile-wrap' + (live ? ' live' : ''));
+  wrap.dataset.tileId = t.id; wrap.dataset.size = size;
+  const link = !app.store.editing && t.url;
+  const hl = live ? ' has-live' : '';
+  const node = link ? app.helpers.el('a', 'tile' + hl) : app.helpers.el('button', 'tile' + hl + (!t.url && !app.store.editing ? ' nolink' : ''));
+  if (link) { node.href = t.url; node.target = '_blank'; node.rel = 'noopener noreferrer'; app.viewer.attachLaunch(node, t); }
+  else { node.type = 'button'; node.addEventListener('click', () => openTile(t.id)); }
+  node.setAttribute('aria-label', app.store.editing ? 'Edit ' + t.name : t.name);
+  fillTile(node, t, live, app.store.editing ? 'edit' : t.url ? 'link' : 'add');
   wrap.append(node);
+
+  // Edit-mode controls: drag handle, move earlier/later, size.
   const mv = app.helpers.el('div', 'reorder');
+  const grip = app.helpers.el('span', 'grip'); grip.append(app.icons.iconEl('grip')); grip.title = 'Drag to move ' + t.name;
+  grip.addEventListener('pointerdown', e => startDrag(e, wrap, grip));
+  mv.append(grip);
   [['left', -1, 'Move earlier'], ['right', 1, 'Move later']].forEach(([ico, dir, label]) => {
     const b = app.helpers.el('button', 'smallbtn icononly'); b.type = 'button'; b.setAttribute('aria-label', label + ': ' + t.name); b.append(app.icons.iconEl(ico));
     b.disabled = (dir < 0 && i === 0) || (dir > 0 && i === app.store.state.tiles.length - 1);
     if (b.disabled) b.style.opacity = .35;
-    b.addEventListener('click', () => { const j = i + dir; if (app.store.mutateState(state => { [state.tiles[i], state.tiles[j]] = [state.tiles[j], state.tiles[i]]; })) renderApps(); });
+    b.addEventListener('click', () => { const j = i + dir; if (app.store.mutateState(state => { [state.tiles[i], state.tiles[j]] = [state.tiles[j], state.tiles[i]]; })) { renderApps(); focusControl(t.id, dir < 0 ? 0 : 1); } });
     mv.append(b);
   });
+  const sz = app.helpers.el('button', 'smallbtn sizebtn', app.icons.SIZE_LABEL[t.size || '']); sz.type = 'button';
+  sz.setAttribute('aria-label', 'Tile size for ' + t.name + ': ' + app.icons.SIZE_LABEL[t.size || ''] + '. Change size');
+  sz.addEventListener('click', () => { if (setSize(t.id, nextSize(t.size || ''))) { renderApps(); focusControl(t.id, 2); } });
+  mv.append(sz);
   wrap.append(mv);
   return wrap;
 }
+function nextSize(cur) { const k = app.icons.SIZE_KEYS; return k[(k.indexOf(cur) + 1) % k.length]; }
+function setSize(id, size) {
+  if (!app.icons.SIZE_KEYS.includes(size)) return false;
+  return app.store.mutateState(state => { const t = state.tiles.find(x => x.id === id); if (t) t.size = size; });
+}
+function focusControl(id, index) { // renderApps rebuilds the DOM; put keyboard focus back on the control that was used
+  const wrap = [...appsEl.querySelectorAll('.tile-wrap')].find(w => w.dataset.tileId === id);
+  const c = wrap && wrap.querySelectorAll('.reorder button')[index]; if (c && c.focus) c.focus();
+}
+// Reorder by a complete list of ids. Unknown, missing or duplicate ids are rejected.
+function reorderTiles(order) {
+  const tiles = app.store.state.tiles;
+  if (!Array.isArray(order) || order.length !== tiles.length || new Set(order).size !== order.length || !order.every(id => tiles.some(t => t.id === id))) return false;
+  if (order.every((id, i) => tiles[i].id === id)) return false;
+  return app.store.mutateState(state => { const by = new Map(state.tiles.map(t => [t.id, t])); state.tiles = order.map(id => by.get(id)); });
+}
+
+/* ---------- drag and drop (pointer events: mouse, touch and pen) ---------- */
+let drag = null;
+function startDrag(e, wrap, grip) {
+  if (!app.store.editing || drag || (e.button != null && e.button !== 0)) return;
+  e.preventDefault();
+  drag = { wrap, grip, id: e.pointerId, x: e.clientX, y: e.clientY };
+  try { grip.setPointerCapture(e.pointerId); } catch (err) {}
+  wrap.classList.add('dragging'); appsEl.classList.add('dragging-any');
+  grip.addEventListener('pointermove', onDragMove); grip.addEventListener('pointerup', onDragEnd); grip.addEventListener('pointercancel', cancelDrag);
+  document.addEventListener('keydown', onDragKey);
+}
+function onDragMove(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  // Scroll while dragging near the top or bottom of the screen.
+  if (e.clientY < 90) window.scrollBy(0, -14); else if (e.clientY > window.innerHeight - 90) window.scrollBy(0, 14);
+  const over = document.elementFromPoint(e.clientX, e.clientY), target = over && over.closest ? over.closest('.tile-wrap') : null;
+  if (!target || target === drag.wrap || target.parentNode !== appsEl) return;
+  // Only swap once the pointer is well inside the other tile, so different tile sizes do not flicker.
+  const r = target.getBoundingClientRect(), mx = r.width * .25, my = r.height * .25;
+  if (e.clientX < r.left + mx || e.clientX > r.right - mx || e.clientY < r.top + my || e.clientY > r.bottom - my) return;
+  const list = [...appsEl.querySelectorAll('.tile-wrap')];
+  if (list.indexOf(drag.wrap) < list.indexOf(target)) target.after(drag.wrap); else target.before(drag.wrap);
+}
+function endDrag() {
+  const d = drag; drag = null; if (!d) return null;
+  d.grip.removeEventListener('pointermove', onDragMove); d.grip.removeEventListener('pointerup', onDragEnd); d.grip.removeEventListener('pointercancel', cancelDrag);
+  document.removeEventListener('keydown', onDragKey);
+  try { d.grip.releasePointerCapture(d.id); } catch (err) {}
+  return d;
+}
+function onDragEnd(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  endDrag();
+  const order = [...appsEl.querySelectorAll('.tile-wrap')].map(w => w.dataset.tileId);
+  reorderTiles(order); renderApps();
+}
+function cancelDrag() { if (endDrag()) renderApps(); }
+function onDragKey(e) { if (e.key === 'Escape') { e.stopPropagation(); cancelDrag(); } }
+
+/* ---------- reset layout ---------- */
+// Sizes go back to Auto and this device's display options to their defaults. Apps, order and
+// every other setting are kept. A recovery copy of the full setup is saved first.
+function resetLayout() {
+  if (!app.store.canEdit()) return false;
+  const hasSizes = app.store.state.tiles.some(t => t.size);
+  if (hasSizes) {
+    try { app.settings.saveSetupRecovery('Before layout reset'); } catch (e) { return false; }
+    if (!app.store.mutateState(state => { state.tiles.forEach(t => { t.size = ''; }); })) return false;
+  }
+  app.display.reset(); renderApps();
+  return true;
+}
+// Two-step button: the first press arms it, the second performs the reset.
+function armButton(btn, label, armedText, action) {
+  let armed = false, timer = 0;
+  const disarm = () => { armed = false; clearTimeout(timer); label.textContent = label.dataset.base; btn.classList.remove('armed'); };
+  label.dataset.base = label.textContent;
+  btn.addEventListener('click', () => {
+    if (!armed) { armed = true; label.textContent = armedText; btn.classList.add('armed'); timer = setTimeout(disarm, 5000); return; }
+    disarm(); action();
+  });
+  btn.addEventListener('blur', disarm);
+}
+
 function renderApps() {
+  endDrag();
   appsEl.replaceChildren();
   appsEl.classList.toggle('editing', app.store.editing);
   app.store.state.tiles.forEach((t, i) => appsEl.append(tileEl(t, i)));
@@ -50,16 +148,18 @@ function renderApps() {
   app.store.state.tiles.forEach(t => {
     const n = t.url ? app.helpers.el('a', 'navitem') : app.helpers.el('button', 'navitem');
     if (t.url) { n.href = t.url; n.target = '_blank'; n.rel = 'noopener noreferrer'; app.viewer.attachLaunch(n, t); } else { n.type = 'button'; n.addEventListener('click', () => openTile(t.id)); }
+    n.title = t.name; // tooltip when the sidebar shows icons only
     n.append(app.icons.iconEl(t.icon), app.helpers.el('span', null, t.name)); nav.append(n);
   });
   app.helpers.$('#profileName').textContent = app.store.state.name;
   const tg = app.helpers.$('#editToggle'); tg.classList.toggle('on', app.store.editing); tg.setAttribute('aria-pressed', app.store.editing);
   app.helpers.$('#editLabel').textContent = app.store.editing ? 'Done editing' : 'Edit layout';
+  app.helpers.$('#resetLayoutBtn').hidden = !app.store.editing;
 }
 
 /* ---------- add / edit dialog ---------- */
 const tileDlg = app.helpers.$('#tileDialog');
-let editId = null, pickIcon = 'grid', pickColor = 'gold', pickArt = '', deleteArmed = false;
+let editId = null, pickIcon = 'grid', pickColor = 'gold', pickArt = '', pickSize = '', deleteArmed = false;
 function buildPickers() {
   const ip = app.helpers.$('#fIcons'); ip.replaceChildren();
   Object.keys(app.icons.ICONS).forEach(name => {
@@ -78,11 +178,29 @@ function buildPickers() {
     if (k) b.style.backgroundImage = 'linear-gradient(0deg,rgba(0,0,0,.55),rgba(0,0,0,0) 70%),url(img/' + k + '.webp)';
     b.addEventListener('click', () => { pickArt = k; syncPickers(); }); ap.append(b);
   });
+  const sp = app.helpers.$('#fSizes'); sp.replaceChildren();
+  app.icons.SIZE_KEYS.forEach(k => {
+    const b = app.helpers.el('button', null, app.icons.SIZE_LABEL[k]); b.type = 'button'; b.dataset.v = k;
+    b.addEventListener('click', () => { pickSize = k; syncPickers(); }); sp.append(b);
+  });
 }
 function syncPickers() {
   app.helpers.$('#fIcons').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === pickIcon));
   app.helpers.$('#fColors').querySelectorAll('button').forEach(b => { b.setAttribute('aria-pressed', b.dataset.v === pickColor); b.firstChild.style.display = b.dataset.v === pickColor ? 'block' : 'none'; });
   app.helpers.$('#fArts').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === pickArt));
+  app.helpers.$('#fSizes').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === pickSize));
+  renderPreview();
+}
+// Live preview: draws the tile from the unsaved form values, using the same renderer as the dashboard.
+function renderPreview() {
+  const box = app.helpers.$('#tilePreview'), raw = app.helpers.$('#fData').value || '';
+  const t = { id: editId || '__draft', name: app.helpers.str(app.helpers.$('#fName').value, 40) || 'App name', sub: app.helpers.str(app.helpers.$('#fSub').value, 60),
+    icon: pickIcon, color: pickColor, art: pickArt, size: pickSize, data: app.store.cleanData(raw) };
+  const live = t.data ? app.summaries.liveEl(t) : null;
+  const node = app.helpers.el('div', 'tile' + (live ? ' has-live' : ''));
+  fillTile(node, t, live, 'link');
+  box.dataset.size = effectiveSize(t, live);
+  box.replaceChildren(node);
 }
 function openTile(id) {
   if (!app.store.canEdit()) return;
@@ -93,7 +211,7 @@ function openTile(id) {
   app.helpers.$('#fData').value = t ? t.data : '';
   const summary = t && t.data ? app.summaries.summaryPresentation(t) : null;
   app.helpers.$('#fDataHint').textContent = summary ? [summary.text, summary.detail].filter(Boolean).join(' · ') : '';
-  pickIcon = t ? t.icon : 'grid'; pickColor = t ? t.color : 'gold'; pickArt = t ? t.art : ''; syncPickers(); app.helpers.$('#fOpen').value = t ? t.open : '';
+  pickIcon = t ? t.icon : 'grid'; pickColor = t ? t.color : 'gold'; pickArt = t ? t.art : ''; pickSize = t ? t.size : ''; syncPickers(); app.helpers.$('#fOpen').value = t ? t.open : '';
   app.helpers.$('#tileMsg').textContent = '';
   const del = app.helpers.$('#tileDelete'); del.hidden = !t; del.textContent = 'Delete app'; del.classList.remove('armed');
   if (!tileDlg.open) tileDlg.showModal();
@@ -108,7 +226,7 @@ app.helpers.$('#tileForm').addEventListener('submit', e => {
   if (rawUrl && !url) { app.helpers.$('#tileMsg').textContent = 'Enter a valid web address, like https://yourname.github.io/finance'; app.helpers.$('#fUrl').focus(); return; }
   const rawData = app.helpers.$('#fData').value.trim(), liveData = app.store.cleanData(rawData);
   if (rawData && !liveData) { app.helpers.$('#tileMsg').textContent = 'Live data should look like gist:summary-finance.json, or be a web address.'; app.helpers.$('#fData').focus(); return; }
-  const fields = { name, sub: app.helpers.str(app.helpers.$('#fSub').value, 60), url, icon: pickIcon, color: pickColor, data: liveData, art: pickArt, open: ['', 'inside', 'tab'].includes(app.helpers.$('#fOpen').value) ? app.helpers.$('#fOpen').value : '' };
+  const fields = { name, sub: app.helpers.str(app.helpers.$('#fSub').value, 60), url, icon: pickIcon, color: pickColor, data: liveData, art: pickArt, size: pickSize, open: ['', 'inside', 'tab'].includes(app.helpers.$('#fOpen').value) ? app.helpers.$('#fOpen').value : '' };
   const target = editId && app.store.state.tiles.find(x => x.id === editId);
   if (!target && app.store.state.tiles.length >= app.store.MAX_TILES) { app.helpers.$('#tileMsg').textContent = 'The dashboard supports up to 60 apps.'; return; }
   app.store.mutateState(state => {
@@ -118,6 +236,7 @@ app.helpers.$('#tileForm').addEventListener('submit', e => {
   app.summaries.refreshSummaries();
 });
 app.helpers.$('#tileCancel').addEventListener('click', () => tileDlg.close());
+['#fName', '#fSub', '#fData'].forEach(id => app.helpers.$(id).addEventListener('input', renderPreview));
 tileDlg.addEventListener('close', () => { if(app.sync.sync && !app.sync.pendingChoice) app.sync.schedulePush(); });
 app.helpers.$('#tileDelete').addEventListener('click', () => {
   if (!app.store.canEdit()) { app.helpers.$('#tileMsg').textContent = app.store.storageIssue; return; }
@@ -129,6 +248,10 @@ app.helpers.$('#tileDelete').addEventListener('click', () => {
 // Module API: shared functions and state only.
 app.tiles = {
   appsEl,
+  armButton,
+  reorderTiles,
+  resetLayout,
+  setSize,
   buildPickers,
   openTile,
   renderApps,

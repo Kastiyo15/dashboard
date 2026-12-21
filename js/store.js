@@ -7,8 +7,8 @@ const DEFAULTS = {
   updated: 0,
   location: { name: 'Seaford, East Sussex', lat: 50.773, lon: 0.101 },
   tiles: [
-    { id: 'finance', name: 'Finance tracker', sub: 'Monthly overview', url: '', icon: 'coins', color: 'gold', data: '', art: 'contour', open: '' },
-    { id: 'film', name: 'TV & Film', sub: 'Reviews and watchlist', url: '', icon: 'film', color: 'gold', data: '', art: 'cinema', open: '' }
+    { id: 'finance', name: 'Finance tracker', sub: 'Monthly overview', url: '', icon: 'coins', color: 'gold', data: '', art: 'contour', open: '', size: '' },
+    { id: 'film', name: 'TV & Film', sub: 'Reviews and watchlist', url: '', icon: 'film', color: 'gold', data: '', art: 'cinema', open: '', size: '' }
   ]
 };
 
@@ -39,7 +39,7 @@ function sanitize(o) {
       if (id === 'finance') { art = 'contour'; if (icon === 'wallet' && color === 'green') { icon = 'coins'; color = 'gold'; } }
       else if (id === 'film') { art = 'cinema'; if (color === 'violet') color = 'gold'; }
     }
-    return { id, name: app.helpers.str(t.name, 40) || 'Untitled', sub: app.helpers.str(t.sub, 60), url: cleanUrl(t.url), icon, color, data: cleanData(t.data), art, open: ['', 'inside', 'tab'].includes(t.open) ? t.open : '' };
+    return { id, name: app.helpers.str(t.name, 40) || 'Untitled', sub: app.helpers.str(t.sub, 60), url: cleanUrl(t.url), icon, color, data: cleanData(t.data), art, open: ['', 'inside', 'tab'].includes(t.open) ? t.open : '', size: app.icons.SIZE_KEYS.includes(t.size) ? t.size : '' };
   });
   return { name: app.helpers.str(o.name, 30) || 'Max', updated: typeof o.updated === 'number' && isFinite(o.updated) ? o.updated : 0, location, tiles };
 }
@@ -64,6 +64,7 @@ function normalizedConfig(o) {
     if (t.color != null && !own(app.icons.COLORS,t.color)) return null;
     if (t.art != null && !app.icons.ART_KEYS.includes(t.art)) return null;
     if (t.open != null && !['','inside','tab'].includes(t.open)) return null;
+    if (t.size != null && !app.icons.SIZE_KEYS.includes(t.size)) return null;
     seen.add(t.id.trim());
   }
   const clean = sanitize({ name: o.name, tiles: o.tiles, location: null });

@@ -1,5 +1,23 @@
 # MySpace changelog
 
+## Batch 3 — Layout and design (21 December 2026)
+
+Baseline: Batch 2 source; offline cache myspace-v12. Forest-green and gold identity unchanged. No new dependencies.
+
+- **Tile sizes:** each tile can be Auto, Small, Medium or Large. Auto keeps the old behaviour (wide with live data, otherwise medium). Small shows icon and name only; Medium keeps the headline figure and progress bar; Large shows the full live tile. Size is a new optional `size` field on each app, so existing setups load unchanged as Auto, and it syncs, merges (an independent size and colour edit no longer conflict) and exports with the rest of the tile. The local schema stays at version 1 because the field is additive. Upgrade every device before editing sizes: older releases drop the field when they save.
+- **Drag-and-drop layout editing:** in Edit layout mode, drag a tile by its handle (mouse, touch or pen; the page scrolls near the screen edges; Escape cancels). The Move earlier and Move later buttons remain for keyboard use, and focus now stays on the control you used.
+- **Reset layout:** sets every tile size to Auto and turns off compact display and the collapsed sidebar. Apps, their order and all other settings are kept, and a full setup recovery copy is saved first. Available while editing and in Settings > General; the button needs a second press to confirm.
+- **Compact display** and **collapsible sidebar:** stored per device under `myspace.ui.v1` and never included in sync, backups, setup exports or sign-in transfer. At tablet widths (861–1100 px) the sidebar is an icon rail automatically. Collapsed items keep tooltips and screen-reader names.
+- **Categorised settings:** General, Weather, Sync and Backup tabs (arrow keys, Home and End move between tabs). Every control and id is unchanged. The sync banner opens the Sync tab and the location button opens Weather.
+- **Live tile preview:** the add/edit dialog shows the tile as you type or pick an icon, colour, background or size, using the same renderer as the dashboard.
+- **Typography and hierarchy:** a shared type scale (CSS variables), balanced headings, tabular figures on percentages, slightly larger secondary text and footer contrast, and tile titles scaled by tile size.
+- **Responsive:** tablet breakpoint, two-per-row small and medium tiles on phones, wide tiles full width, wrapping edit controls.
+- Service worker precaches `js/display.js` and the cache is now myspace-v12.
+
+Verification: 86/86 Node regression tests pass (72 prior, one updated for the new cache name, 14 new in `tests/batch-3.test.cjs` covering sizes, reordering, reset, display preferences, sync merge and shell/service-worker consistency). Pointer dragging, layout, CSS and the settings tabs could not be exercised in a real browser here, so they still need the device checks below.
+
+Device checklist: deploy the whole folder, open online once and reload; in Edit layout drag a tile on desktop and on a phone, change sizes and confirm Small/Medium/Large look right with and without live data; try Reset layout and restore the copy from Settings > Backup; toggle compact display and the sidebar (confirm the other device is unaffected); check the tablet rail at about 900 px; walk through all four settings tabs with the keyboard; edit a tile and watch the preview; change a size on one device and confirm it syncs to the other; test offline reload.
+
 ## Batch 2 — Maintainability and regression coverage (21 December 2026)
 
 Baseline: myspace-dashboard-batch-1c.zip; offline cache myspace-v11.

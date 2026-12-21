@@ -4,7 +4,8 @@
 /* ================= settings ================= */
 const setDlg = app.helpers.$('#setDialog');
 function exportText() { return JSON.stringify({ app: 'myspace', v: app.store.WIRE_VERSION, updated: app.store.state.updated, name: app.store.state.name, location: app.store.state.location, tiles: app.store.state.tiles }); }
-function openSettings() {
+function openSettings(tab) {
+  showTab(typeof tab === 'string' ? tab : 'general');
   app.transfer.resetTransfer(); resetSetupPreview(); renderSetupRecovery();
   app.helpers.$('#sName').value = app.store.state.name; app.helpers.$('#sSearch').value = ''; app.helpers.$('#sResults').replaceChildren();
   app.helpers.$('#locMsg').textContent = ''; app.helpers.$('#locMsg').className = 'msg';
@@ -13,6 +14,21 @@ function openSettings() {
   app.helpers.$('#sToken').value = ''; app.sync.renderSyncUI();
   if (!setDlg.open) setDlg.showModal();
 }
+// Settings sections (tabs). Panels stay in the document so every control keeps its id.
+const TAB_NAMES = ['general', 'weather', 'sync', 'backup'];
+function showTab(name, focus) {
+  if (!TAB_NAMES.includes(name)) name = 'general';
+  document.querySelectorAll('.set-tab').forEach(t => { const on = t.dataset.tab === name; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; if (on && focus) t.focus(); });
+  document.querySelectorAll('.set-panel').forEach(p => { p.hidden = p.id !== 'panel' + name[0].toUpperCase() + name.slice(1); });
+}
+document.querySelectorAll('.set-tab').forEach(t => {
+  t.addEventListener('click', () => showTab(t.dataset.tab));
+  t.addEventListener('keydown', e => {
+    const i = TAB_NAMES.indexOf(t.dataset.tab);
+    const next = e.key === 'ArrowRight' ? (i + 1) % TAB_NAMES.length : e.key === 'ArrowLeft' ? (i + TAB_NAMES.length - 1) % TAB_NAMES.length : e.key === 'Home' ? 0 : e.key === 'End' ? TAB_NAMES.length - 1 : -1;
+    if (next >= 0) { e.preventDefault(); showTab(TAB_NAMES[next], true); }
+  });
+});
 function setMsg(id, text, kind) { app.widgets.setMessage(app.helpers.$(id), text, kind); }
 function chooseLocation(loc) {
   if (!app.store.canEdit()) { setMsg('#locMsg', app.store.storageIssue, 'err'); return; }
@@ -160,7 +176,9 @@ app.settings = {
   exportText,
   openSettings,
   renderSetupRecovery,
+  saveSetupRecovery,
   setDlg,
+  showTab,
   setMsg
 };
 })(globalThis.__myspaceModules);
