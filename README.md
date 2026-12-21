@@ -36,12 +36,15 @@ so for apps on the same address the dashboard overrides their `env(safe-area-ins
 Opt out per app with `<meta name="myspace-safe-area" content="keep">`. Apps that include myspace-summary.js also get
 `<html class="myspace-embedded">` when shown in the viewer, for any other padding tweaks (for example `@media (display-mode: standalone)` rules).
 
-## Move sign-ins to another device
-Settings -> "Move sign-ins to another device". Every installed app (home-screen app, desktop app, another browser) has its own storage.
-Create an encrypted code (passphrase, AES-GCM) from a device that is signed in, paste it on the new one. It can include the GitHub sync
-connection and any sign-in kept in localStorage by apps on the same address. Nothing is uploaded.
+## Backup and move sign-ins
+
+Settings > Backup or manual transfer supports JSON download, file selection or pasted JSON, preview and explicit application. It shows added/removed/edited app counts. Weather location is retained unless you select the restore-location option. A full setup recovery copy is saved before applying a replacement; up to 10 distinct copies can be restored or downloaded. Exports contain app links and location; keep them private.
+
+Settings > Move sign-ins to another device supports only MySpace (`myspace.sync.v1`), Finance Tracker (`monthlyPicture.sync`) and TV & Film (`stubs:cfg`) from their current app formats. Select records explicitly and use a unique 12+ character passphrase. New MS2 codes use PBKDF2-SHA256 (600,000 iterations) and AES-GCM; MS1 codes remain readable for supported records. Unlocking a code only previews the sign-ins; confirm selected replacements. Finance's saved decryption passphrase is deliberately excluded, so it may have to be entered again on the destination. Nothing is uploaded by the transfer process itself. Upgrade MySpace on both devices before using a new MS2 code.
+
+The existing persistent GitHub connection format is unchanged for compatibility with the summary publisher. Same-origin apps can access browser storage; use only trusted apps, limited and expiring tokens and non-sensitive summaries. A secret Gist is not genuinely private. Disconnecting the dashboard does not revoke a GitHub token; revoke unused tokens in GitHub settings. This release does not migrate summaries to authenticated private storage.
 
 ## Release notes and regression tests
 
-See [CHANGELOG.md](CHANGELOG.md) for Batch 1A and Batch 1B changes and deployment checklists. Run the offline regression suites with Node.js:
+See [CHANGELOG.md](CHANGELOG.md) for Batch 1A, 1B and 1C changes and deployment checklists. Run the offline regression suites with Node.js:
 `node --test tests/*.test.cjs`.

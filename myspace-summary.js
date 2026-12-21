@@ -41,14 +41,16 @@
     opts = opts || {};
     if (!/^[a-z0-9-]{1,40}$/i.test(String(name))) return { ok: false, reason: 'bad-name' };
     var token = opts.token, gistId = opts.gistId;
-    if (!token || !gistId) {
-      try { var s = JSON.parse(localStorage.getItem('myspace.sync.v1')); token = token || s.token; gistId = gistId || s.gistId; } catch (e) {}
+    if (token !== undefined || gistId !== undefined) {
+      if (!token || !gistId) return { ok: false, reason: 'incomplete-connection' };
+    } else {
+      try { var s = JSON.parse(localStorage.getItem('myspace.sync.v1')); token = s.token; gistId = s.gistId; } catch (e) {}
     }
-    if (!token || !gistId) return { ok: false, reason: 'dashboard-not-connected' };
+    if (typeof token !== 'string' || !token.trim() || token.length > 4096 || /[\x00-\x1f\x7f]/.test(token) || typeof gistId !== 'string' || !/^[\w-]{1,100}$/.test(gistId)) return { ok: false, reason: 'dashboard-not-connected' };
     var body = Object.assign({}, summary, { updated: (summary && summary.updated) || new Date().toISOString() });
     var files = {}; files['summary-' + name + '.json'] = { content: JSON.stringify(body) };
     try {
-      var r = await fetch('https://api.github.com/gists/' + gistId, {
+      var r = await fetch('https://api.github.com/gists/' + encodeURIComponent(gistId), {
         method: 'PATCH',
         headers: { 'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
         body: JSON.stringify({ files: files })

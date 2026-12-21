@@ -410,6 +410,7 @@ select{width:100%;padding:11px 12px;background:var(--field);border:1px solid #2d
       <div class="row"><button class="smallbtn" type="button" id="useRemote">Use the GitHub version</button><button class="smallbtn" type="button" id="useLocal">Use this device’s version</button></div>
     </div>
     <div class="msg" id="syncMsg" role="status"></div>
+    <p class="hint">Secret gists are unlisted, not private. Use only trusted same-origin apps, a limited GitHub token and non-sensitive summaries. Disconnecting removes the local connection, not the token on GitHub. <a href="https://github.com/settings/tokens" target="_blank" rel="noopener noreferrer">Manage or revoke tokens</a>.</p>
     <details id="syncBackups">
       <summary>Recent sync recovery copies</summary>
       <p class="hint">Up to 10 distinct setups on this device. No dedicated sign-in records or live summary data are included.</p>
@@ -422,12 +423,13 @@ select{width:100%;padding:11px 12px;background:var(--field);border:1px solid #2d
   <hr class="sep">
   <div class="field" id="xferField">
     <span class="fieldlabel">Move sign-ins to another device</span>
-    <p class="lead" style="margin-bottom:10px">Every installed app (home-screen app, desktop app, another browser) keeps its own storage, so a new one starts signed out. Make an encrypted code here and paste it there. Apps on your github.io address that keep a sign-in in this browser can come too.</p>
+    <p class="lead" style="margin-bottom:10px">Every installed app (home-screen app, desktop app, another browser) keeps its own storage, so a new one starts signed out. Make an encrypted code here and paste it there. Only MySpace, Finance Tracker and TV &amp; Film connection records are supported. App data and saved finance decryption passphrases are not transferred.</p>
     <div class="row" style="flex-wrap:wrap"><button class="smallbtn" type="button" id="xferMake">Create a transfer code</button><button class="smallbtn" type="button" id="xferUse">I have a code</button></div>
     <div class="choice" id="xferMakePanel" hidden>
-      <p>Choose what to include. Names only are shown, never the values.</p>
+      <p>Select the sign-ins you want to transfer. Nothing is selected automatically.</p>
       <div id="xferList"></div>
-      <label class="field" style="margin-top:8px"><span>Passphrase (8 or more characters). You will need it on the other device.</span><input type="password" id="xferPass" autocomplete="new-password" spellcheck="false"></label>
+      <label class="field" style="margin-top:8px"><span>Unique passphrase (12 or more characters). You will need it on the other device.</span><input type="password" id="xferPass" autocomplete="new-password" spellcheck="false"></label>
+      <label class="field"><span>Confirm passphrase</span><input type="password" id="xferPassConfirm" autocomplete="new-password" spellcheck="false"></label>
       <button class="smallbtn" type="button" id="xferCreate">Create code</button>
       <textarea id="xferOut" readonly hidden aria-label="Transfer code" style="margin-top:10px"></textarea>
       <button class="smallbtn" type="button" id="xferCopy" hidden style="margin-top:8px">Copy code</button>
@@ -435,7 +437,8 @@ select{width:100%;padding:11px 12px;background:var(--field);border:1px solid #2d
     <div class="choice" id="xferUsePanel" hidden>
       <label class="field"><span>Paste the code</span><textarea id="xferIn" spellcheck="false" aria-label="Transfer code to import"></textarea></label>
       <label class="field"><span>Passphrase</span><input type="password" id="xferPass2" autocomplete="off" spellcheck="false"></label>
-      <button class="smallbtn" type="button" id="xferImport">Unlock and import</button>
+      <button class="smallbtn" type="button" id="xferImport">Unlock and review</button>
+      <div class="choice" id="xferReview" hidden><p>Review the sign-ins. Selected replacements overwrite existing connection records. Finance may require its decryption passphrase again.</p><div id="xferReviewList"></div><div class="row"><button class="primary" type="button" id="applyTransfer">Import selected</button><button class="smallbtn" type="button" id="cancelTransfer">Cancel</button></div></div>
     </div>
     <div class="msg" id="xferMsg" role="status"></div>
   </div>
@@ -443,8 +446,12 @@ select{width:100%;padding:11px 12px;background:var(--field);border:1px solid #2d
   <hr class="sep">
   <div class="field">
     <span class="fieldlabel">Backup or manual transfer</span>
+    <p class="hint">Setup exports include app links, settings and weather location, but not dedicated sign-in records or summary figures. Keep backup files private.</p>
     <textarea id="sData" spellcheck="false" aria-label="Setup data"></textarea>
-    <div class="row" style="margin-top:8px"><button class="smallbtn" type="button" id="copyData">Copy</button><button class="smallbtn" type="button" id="importData">Import pasted setup</button></div>
+    <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="smallbtn" type="button" id="copyData">Copy</button><button class="smallbtn" type="button" id="downloadData">Download JSON</button><button class="smallbtn" type="button" id="importData">Review pasted setup</button></div>
+    <label class="field" style="margin-top:12px"><span>Or choose a backup file</span><input type="file" id="setupFile" accept=".json,application/json"></label>
+    <div class="choice" id="setupPreview" hidden><p id="setupPreviewText"></p><label class="xitem" id="importLocationRow"><input type="checkbox" id="importLocation"><span id="importLocationName"></span></label><div class="row" style="flex-wrap:wrap"><button class="primary" type="button" id="applySetup">Apply reviewed setup</button><button class="smallbtn" type="button" id="cancelSetup">Cancel</button></div></div>
+    <details style="margin-top:12px"><summary class="hint">Full setup recovery copies</summary><p class="hint">Up to 10 copies on this device, including weather location. Download important copies before clearing browser data.</p><button class="smallbtn" type="button" id="saveSetupCopy">Save current copy</button><p class="hint" id="setupRecoveryEmpty">No saved copies yet.</p><select id="setupRecoveryList" aria-label="Choose setup recovery copy" hidden></select><div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="smallbtn" type="button" id="restoreSetupCopy" hidden>Review restore</button><button class="smallbtn" type="button" id="downloadSetupCopy" hidden>Download copy</button></div></details>
     <div class="msg" id="dataMsg" role="status"></div>
   </div>
 
@@ -868,7 +875,7 @@ $('#tileDelete').addEventListener('click', () => {
 const setDlg = $('#setDialog');
 function exportText() { return JSON.stringify({ app: 'myspace', v: 1, updated: state.updated, name: state.name, location: state.location, tiles: state.tiles }); }
 function openSettings() {
-  resetTransfer();
+  resetTransfer(); resetSetupPreview(); renderSetupRecovery();
   $('#sName').value = state.name; $('#sSearch').value = ''; $('#sResults').replaceChildren();
   $('#locMsg').textContent = ''; $('#locMsg').className = 'msg';
   $('#dataMsg').textContent = ''; $('#dataMsg').className = 'msg';
@@ -908,20 +915,112 @@ $('#useHere').addEventListener('click', () => {
     () => setMsg('#locMsg', 'Location was blocked. Allow it in your browser, or search for a town instead.', 'err'),
     { timeout: 10000, maximumAge: 600000 });
 });
-$('#copyData').addEventListener('click', async () => {
-  const ta = $('#sData'); ta.value = exportText();
-  try { await navigator.clipboard.writeText(ta.value); setMsg('#dataMsg', 'Copied. Paste it into the same box on your other device and press Import.', 'ok'); }
-  catch (e) { ta.select(); setMsg('#dataMsg', 'Selected. Press Ctrl+C (or copy) to copy it.'); }
+const SETUP_RECOVERY_KEY='myspace.setupbackups.v1', MAX_SETUP_TEXT=256000;
+let pendingSetup=null, setupFileRequest=0;
+function parseSetup(text) {
+  if(typeof text!=='string'||!text.trim()||text.length>MAX_SETUP_TEXT)throw new Error('Choose a complete MySpace setup under 256 KB.');
+  let o;try{o=JSON.parse(text);}catch(e){throw new Error('That is not valid JSON. No changes made.');}
+  const config=normalizedConfig(o);
+  if(!config||(o.app!==undefined&&o.app!=='myspace')||(o.v!==undefined&&o.v!==1))throw new Error('Invalid or unsupported MySpace setup. Check the app list, names and addresses.');
+  let location=null;
+  if(o.location!==undefined&&o.location!==null){
+    const l=o.location;
+    if(!l||typeof l.name!=='string'||!l.name.trim()||l.name.length>80||typeof l.lat!=='number'||typeof l.lon!=='number'||!Number.isFinite(l.lat)||!Number.isFinite(l.lon)||Math.abs(l.lat)>90||Math.abs(l.lon)>180)throw new Error('The backup has an invalid weather location.');
+    location={name:l.name.trim(),lat:l.lat,lon:l.lon};
+  }
+  return {...config,location};
+}
+function setupIdentity(o){return {name:o.name,tiles:o.tiles,location:o.location};}
+function readSetupRecovery(){
+  try{
+    const raw=JSON.parse(localStorage.getItem(SETUP_RECOVERY_KEY));
+    if(!Array.isArray(raw))return [];
+    return raw.slice(0,10).flatMap(b=>{
+      try{if(!b||!validRevision(b.id)||!validTime(b.time)||typeof b.reason!=='string')return [];const setup=parseSetup(JSON.stringify(b.setup));return setup.location?[{id:b.id,time:b.time,reason:b.reason,setup}]:[];}catch(e){return [];}
+    });
+  }catch(e){return [];}
+}
+function saveSetupRecovery(reason){
+  const setup=parseSetup(exportText());
+  let copies=readSetupRecovery(),existing=copies.find(b=>same(setupIdentity(b.setup),setupIdentity(setup)));
+  copies=copies.filter(b=>!same(setupIdentity(b.setup),setupIdentity(setup)));
+  copies.unshift({id:existing?existing.id:revisionId(),time:Date.now(),reason,setup});
+  writeLocal(SETUP_RECOVERY_KEY,copies.slice(0,10));renderSetupRecovery();
+}
+function renderSetupRecovery(){
+  const list=$('#setupRecoveryList'),old=list.value,copies=readSetupRecovery();list.replaceChildren();
+  for(const b of copies){const opt=el('option',null,stamp(b.time)+' · '+b.reason+' ('+b.setup.tiles.length+' apps)');opt.value=b.id;list.append(opt);}
+  if(copies.some(b=>b.id===old))list.value=old;
+  list.hidden=!copies.length;$('#restoreSetupCopy').hidden=$('#downloadSetupCopy').hidden=!copies.length;
+  $('#setupRecoveryEmpty').hidden=!!copies.length;
+}
+function resetSetupPreview(){
+  pendingSetup=null;$('#setupPreview').hidden=true;$('#setupPreviewText').textContent='';$('#importLocation').checked=false;
+}
+function previewSetup(text){
+  resetSetupPreview();
+  const setup=parseSetup(text),prior=exportText(),current=new Map(state.tiles.map(t=>[t.id,t])),incoming=new Map(setup.tiles.map(t=>[t.id,t]));
+  const adds=setup.tiles.filter(t=>!current.has(t.id)).length,removes=state.tiles.filter(t=>!incoming.has(t.id)).length,changes=setup.tiles.filter(t=>current.has(t.id)&&!same(current.get(t.id),t)).length;
+  pendingSetup={setup,prior,text};
+  $('#setupPreviewText').textContent=setup.name+' · '+setup.tiles.length+' apps ('+adds+' added, '+removes+' removed, '+changes+' edited). The current app list and order will be replaced.'+(sync?' Changes will be checked by GitHub sync after import.':'');
+  $('#importLocationRow').hidden=!setup.location;
+  $('#importLocationName').textContent=setup.location?'Also restore weather location: '+setup.location.name:'';
+  $('#setupPreview').hidden=false;setMsg('#dataMsg','Review the setup before applying it.');
+  return {adds,removes,changes};
+}
+function applyReviewedSetup(restoreLocation=false){
+  if(!pendingSetup)throw new Error('Review a backup first.');
+  if(syncBusy||connecting||pendingChoice||tileDlg.open)throw new Error('Finish syncing or resolve the existing conflict before importing.');
+  readSharedSetup();
+  const review=pendingSetup;
+  if(exportText()!==review.prior||$('#sData').value!==review.text){resetSetupPreview();throw new Error('The setup changed since review. Preview it again.');}
+  const next={...state,name:review.setup.name,tiles:clone(review.setup.tiles),location:restoreLocation&&review.setup.location?clone(review.setup.location):state.location,updated:Date.now()};
+  if(same(setupIdentity(state),setupIdentity(next))){resetSetupPreview();return false;}
+  saveSetupRecovery('Before setup import');
+  const changedLocation=!same(next.location,state.location),changedConfig=!same(snapshot(next),snapshot(state));
+  if(!changedConfig)next.updated=state.updated;
+  writeLocal(KEY,next);state=next;storageOk=true;
+  persistSums();applyLocation();renderApps();tick();refreshSummaries();if(changedLocation)loadWeather(true);
+  if(changedConfig)schedulePush();
+  $('#sName').value=state.name;$('#sData').value=exportText();resetSetupPreview();
+  return true;
+}
+function downloadSetup(text){
+  const url=URL.createObjectURL(new Blob([text],{type:'application/json'})),a=document.createElement('a');
+  a.href=url;a.download='myspace-setup-'+new Date().toISOString().slice(0,10)+'.json';
+  document.body.append(a);try{a.click();}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+}
+function reportSetupError(e){setMsg('#dataMsg',e.message||'Could not process the setup. No import applied.','err');}
+$('#copyData').addEventListener('click',async()=>{
+  resetSetupPreview();const ta=$('#sData');ta.value=exportText();
+  try{await navigator.clipboard.writeText(ta.value);setMsg('#dataMsg','Setup copied. No sign-ins are included.','ok');}
+  catch(e){ta.select();setMsg('#dataMsg','Selected. Copy the setup text.');}
 });
-$('#importData').addEventListener('click', () => {
-  let parsed;
-  try { parsed = JSON.parse($('#sData').value); } catch (e) { setMsg('#dataMsg', 'That is not a valid setup. Paste the full text you copied.', 'err'); return; }
-  const s = sanitize(parsed);
-  if (!s) { setMsg('#dataMsg', 'That setup is missing its list of apps.', 'err'); return; }
-  state = s; save(); persistSums(); applyLocation(); renderApps(); tick(); loadWeather(true); refreshSummaries();
-  $('#sName').value = state.name; setMsg('#dataMsg', 'Imported ' + s.tiles.length + ' apps.', 'ok');
+$('#downloadData').addEventListener('click',()=>{try{downloadSetup(exportText());setMsg('#dataMsg','Backup file prepared. Keep it somewhere safe.','ok');}catch(e){reportSetupError(e);}});
+$('#sData').addEventListener('input',()=>{setupFileRequest++;resetSetupPreview();});
+$('#importData').addEventListener('click',()=>{try{previewSetup($('#sData').value);}catch(e){reportSetupError(e);}});
+$('#applySetup').addEventListener('click',()=>{try{const changed=applyReviewedSetup($('#importLocation').checked);setMsg('#dataMsg',changed?'Setup applied. Previous setup saved in recovery copies.':'This setup already matches your device.','ok');}catch(e){reportSetupError(e);}});
+$('#cancelSetup').addEventListener('click',()=>{resetSetupPreview();setMsg('#dataMsg','Import cancelled.');});
+$('#setupFile').addEventListener('change',async e=>{
+  const file=e.target.files&&e.target.files[0],request=++setupFileRequest;e.target.value='';resetSetupPreview();if(!file)return;
+  try{
+    if(file.size>MAX_SETUP_TEXT)throw new Error('That backup exceeds 256 KB.');
+    const text=await file.text();if(request!==setupFileRequest||!setDlg.open)return;
+    $('#sData').value=text;previewSetup(text);
+  }catch(e){if(request===setupFileRequest)reportSetupError(e);}
 });
+$('#saveSetupCopy').addEventListener('click',()=>{try{saveSetupRecovery('Manual recovery copy');setMsg('#dataMsg','Recovery copy saved on this device.','ok');}catch(e){reportSetupError(e);}});
+$('#restoreSetupCopy').addEventListener('click',()=>{
+  const b=readSetupRecovery().find(x=>x.id===$('#setupRecoveryList').value);if(!b)return;
+  try{const text=JSON.stringify({app:'myspace',v:1,...b.setup});$('#sData').value=text;previewSetup(text);}catch(e){reportSetupError(e);}
+});
+$('#downloadSetupCopy').addEventListener('click',()=>{
+  const b=readSetupRecovery().find(x=>x.id===$('#setupRecoveryList').value);if(!b)return;
+  try{downloadSetup(JSON.stringify({app:'myspace',v:1,...b.setup}));}catch(e){reportSetupError(e);}
+});
+
 $('#setDone').addEventListener('click', () => setDlg.close());
+setDlg.addEventListener('close',()=>{setupFileRequest++;resetSetupPreview();resetTransfer();$('#sToken').value='';});
 
 /* ================= live tile data ================= */
 // A summary is a small JSON file an app publishes. Every part is optional:
@@ -1310,7 +1409,7 @@ function planSync(local, remote, history, pristine, prefer='local') {
   return { ...merged, mode:'merge' };
 }
 
-function cleanConnection(x) { return x && typeof x.token === 'string' && x.token.trim() && typeof x.gistId === 'string' && /^[\w-]{1,100}$/.test(x.gistId) ? { token:x.token, gistId:x.gistId, lastSync:validTime(x.lastSync)?x.lastSync:0 } : null; }
+function cleanConnection(x) { return x && typeof x.token === 'string' && x.token.trim() && x.token.length <= 4096 && !/[\x00-\x1f\x7f]/.test(x.token) && typeof x.gistId === 'string' && /^[\w-]{1,100}$/.test(x.gistId) ? { token:x.token, gistId:x.gistId, lastSync:validTime(x.lastSync)?x.lastSync:0 } : null; }
 let sync = (() => { try { return cleanConnection(JSON.parse(localStorage.getItem(SYNCKEY))); } catch (e) { return null; } })();
 let syncBusy = false, syncAgain = false, syncTimer = null, syncBlocked = false, pendingChoice = null, connecting = false;
 let syncStatus = { kind: '', text: '' }, syncRetryAt=0;
@@ -1509,7 +1608,7 @@ async function connectSync(token) {
     }
     const candidate=cleanConnection({token,gistId:gid,lastSync:0});
     if(!candidate)throw syncSafety('GitHub did not return a valid gist ID.');
-    sync=candidate;saveSyncKey();connected=true;
+    sync=candidate;saveSyncKey();connected=true;$('#sToken').value='';
     if(initial){const meta=readMeta(gid);meta.pending=initial;commitMeta(meta);}
     persistSums();updateLiveTiles();
   }catch(e){
@@ -1537,104 +1636,167 @@ $('#restoreSyncBackup').addEventListener('click',()=>{
 
 /* ================= move sign-ins to another device ================= */
 // Builds one code that is encrypted with a passphrase (PBKDF2 + AES-GCM, in this browser). Nothing is uploaded.
-const OWN_KEYS = new Set(['myspace.v1', 'myspace.wx.v1', 'myspace.sum.v1', SYNC_META_KEY, SYNC_BACKUP_KEY]); // layout, weather and summaries are rebuilt by sync
-const LIKELY_SECRET = /token|secret|auth|key|pat|gist|api|login|session|credential/i;
-const MAX_ITEM = 20000;
-const toB64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
-const fromB64 = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
-async function deriveKey(pass, salt) {
-  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
-  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 250000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+// Exact, schema-checked sign-in records from the three supported apps.
+// No arbitrary storage enumeration, and no data, recovery history or saved finance passphrase.
+const OWN_KEYS=new Set([KEY,WXKEY,SUMKEY,SYNC_META_KEY,SYNC_BACKUP_KEY,SETUP_RECOVERY_KEY]);
+const TRANSFER_LABELS=Object.freeze({'myspace.sync.v1':'MySpace · GitHub sync','monthlyPicture.sync':'Finance tracker · GitHub connection','stubs:cfg':'TV & Film · Connections and API keys'});
+const MAX_ITEM=20000, MAX_CODE=120000, MAX_PASS=1024;
+const toB64=u8=>{let s='';for(let i=0;i<u8.length;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');};
+const fromB64=t=>Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+const credentialString=(v,required=false,max=4096)=>typeof v==='string'&&v.length<=max&&!/[\x00-\x1f\x7f]/.test(v)&&(!required||!!v.trim());
+const repoValid=v=>credentialString(v,true,300)&&/^[\w.-]+\/[\w.-]+$/.test(v);
+function approvedCredential(key,value){
+  if(!own(TRANSFER_LABELS,key)||typeof value!=='string'||value.length>MAX_ITEM)return null;
+  let o;try{o=JSON.parse(value);}catch(e){return null;}
+  if(!o||typeof o!=='object'||Array.isArray(o))return null;
+  if(key===SYNCKEY){
+    const x=cleanConnection(o);if(!x||!credentialString(x.token,true))return null;
+    return JSON.stringify({token:x.token,gistId:x.gistId,lastSync:0});
+  }
+  if(key==='monthlyPicture.sync'){
+    if(!repoValid(o.repo)||!credentialString(o.token,true))return null;
+    return JSON.stringify({repo:o.repo,token:o.token}); // never carry a remembered finance decryption passphrase
+  }
+  if(key==='stubs:cfg'){
+    const a={repo:'',path:'diary.json',token:'',tmdb:'',omdb:''};
+    for(const k of Object.keys(a)){if(o[k]!==undefined){if(!credentialString(o[k],false,k==='path'?500:4096))return null;a[k]=o[k];}}
+    if(a.repo&&!repoValid(a.repo))return null;
+    if(a.path.split('/').some(x=>x==='..')||a.path.startsWith('/')||!a.path.trim())return null;
+    if(!a.token&&!a.tmdb&&!a.omdb)return null;
+    return JSON.stringify(a);
+  }
+  return null;
 }
-async function sealItems(items, pass) {
-  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
-  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await deriveKey(pass, salt), new TextEncoder().encode(JSON.stringify({ v: 1, items }))));
-  const all = new Uint8Array(28 + ct.length); all.set(salt, 0); all.set(iv, 16); all.set(ct, 28);
-  return 'MS1.' + toB64(all);
+function filterTransferItems(raw){
+  if(!raw||typeof raw!=='object'||Array.isArray(raw))throw new Error('format');
+  const items=Object.create(null);let ignored=0;
+  for(const [key,value] of Object.entries(raw)){
+    const clean=approvedCredential(key,value);
+    if(clean===null)ignored++;else items[key]=clean;
+  }
+  return {items,ignored};
 }
-async function openCode(code, pass) {
-  code = code.trim().replace(/\s+/g, '');
-  if (!code.startsWith('MS1.')) throw new Error('format');
-  let all; try { all = fromB64(code.slice(4)); } catch (e) { throw new Error('format'); }
-  if (all.length < 45) throw new Error('format');
-  const key = await deriveKey(pass, all.slice(0, 16));
-  let pt; try { pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(16, 28) }, key, all.slice(28)); } catch (e) { throw new Error('passphrase'); }
-  const o = JSON.parse(new TextDecoder().decode(pt));
-  if (!o || o.v !== 1 || !o.items || typeof o.items !== 'object') throw new Error('format');
-  return o.items;
+async function deriveKey(pass,salt,version){
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:version===1?250000:600000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
 }
-const niceSize = n => n < 1000 ? n + ' B' : (n / 1000).toFixed(1) + ' KB';
-function transferCandidates() {
-  const out = [];
-  try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i); if (OWN_KEYS.has(k)) continue;
-      const size = (localStorage.getItem(k) || '').length;
-      out.push({ k, size, pre: k === SYNCKEY || LIKELY_SECRET.test(k), tooBig: size > MAX_ITEM });
-    }
-  } catch (e) {}
-  return out.sort((a, b) => (b.pre - a.pre) || a.k.localeCompare(b.k));
+async function sealItems(raw,pass){
+  if(typeof pass!=='string'||pass.length<12||pass.length>MAX_PASS)throw new Error('Use a unique passphrase of 12 or more characters.');
+  const {items}=filterTransferItems(raw);if(!Object.keys(items).length)throw new Error('Select at least one supported sign-in.');
+  const plain=new TextEncoder().encode(JSON.stringify({v:2,items}));if(plain.length>65000)throw new Error('Transfer data is too large.');
+  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},await deriveKey(pass,salt,2),plain));
+  const all=new Uint8Array(28+ct.length);all.set(salt);all.set(iv,16);all.set(ct,28);return 'MS2.'+toB64(all);
 }
-function resetTransfer() {
-  ['#xferMakePanel', '#xferUsePanel', '#xferOut', '#xferCopy'].forEach(id => { const n = $(id); if (n) n.hidden = true; });
-  ['#xferPass', '#xferPass2', '#xferIn', '#xferOut'].forEach(id => { const n = $(id); if (n) n.value = ''; });
-  const m = $('#xferMsg'); if (m) { m.textContent = ''; m.className = 'msg'; }
+async function openCode(code,pass){
+  if(typeof code!=='string'||code.length>MAX_CODE||typeof pass!=='string'||!pass||pass.length>MAX_PASS)throw new Error('format');
+  code=code.trim().replace(/\s+/g,'');if(!/^MS[12]\.[A-Za-z0-9_-]+$/.test(code))throw new Error('format');
+  const version=Number(code[2]);let all;try{all=fromB64(code.slice(4));}catch(e){throw new Error('format');}
+  if(all.length<45||all.length>90000)throw new Error('format');
+  const key=await deriveKey(pass,all.slice(0,16),version);let pt;
+  try{pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:all.slice(16,28)},key,all.slice(28));}catch(e){throw new Error('passphrase');}
+  let o;try{o=JSON.parse(new TextDecoder().decode(pt));}catch(e){throw new Error('format');}
+  if(!o||o.v!==version)throw new Error('format');return filterTransferItems(o.items);
 }
-$('#xferMake').addEventListener('click', () => {
-  resetTransfer(); const list = $('#xferList'); list.replaceChildren();
-  const cands = transferCandidates();
-  if (!cands.length) { setMsg('#xferMsg', 'Nothing to move yet. Connect GitHub sync (or sign in to an app on this address) first.'); return; }
-  cands.forEach(c => {
-    const row = el('label', 'xitem'), cb = document.createElement('input'); cb.type = 'checkbox'; cb.dataset.k = c.k; cb.checked = c.pre && !c.tooBig; cb.disabled = c.tooBig;
-    const name = el('code', null, c.k === SYNCKEY ? c.k + ' (your GitHub sync connection)' : c.k);
-    row.append(cb, name, el('small', null, c.tooBig ? 'too large' : niceSize(c.size))); list.append(row);
-  });
-  $('#xferMakePanel').hidden = false;
+function transferCandidates(){
+  const out=[];for(const key of Object.keys(TRANSFER_LABELS)){
+    try{const value=approvedCredential(key,localStorage.getItem(key));if(value!==null)out.push({key,label:TRANSFER_LABELS[key]});}catch(e){}
+  }return out;
+}
+function transferReview(decoded){
+  const result=filterTransferItems(decoded.items),rows=[];
+  for(const [key,value] of Object.entries(result.items)){
+    const current=localStorage.getItem(key),unchanged=approvedCredential(key,current)===value;
+    rows.push({key,value,expected:current,unchanged,label:TRANSFER_LABELS[key]});
+  }return {rows,ignored:(decoded.ignored||0)+result.ignored};
+}
+function sameCredentialBefore(row,current){
+  if(row.key===SYNCKEY){const a=approvedCredential(row.key,current),b=approvedCredential(row.key,row.expected);return a!==null&&b!==null?a===b:current===row.expected;}
+  return current===row.expected;
+}
+function commitTransfer(review,selected){
+  if(connecting||syncBusy||pendingChoice)throw new Error('Finish GitHub sync or resolve the conflict before importing sign-ins.');
+  const wanted=new Set(selected),rows=review.rows.filter(r=>wanted.has(r.key)&&!r.unchanged);
+  if(!rows.length)throw new Error('Select at least one new or replacement sign-in.');
+  const originals=new Map(),written=[];
+  for(const r of rows){
+    const value=approvedCredential(r.key,r.value),current=localStorage.getItem(r.key);
+    if(value===null||!sameCredentialBefore(r,current))throw new Error('A sign-in changed since review. Unlock the code again before importing.');
+    originals.set(r.key,current);
+  }
+  try{for(const r of rows){localStorage.setItem(r.key,approvedCredential(r.key,r.value));written.push(r.key);}}
+  catch(e){
+    let rollback=true;for(const key of written.reverse()){try{const v=originals.get(key);if(v===null)localStorage.removeItem(key);else localStorage.setItem(key,v);}catch(err){rollback=false;}}
+    throw new Error(rollback?'Import failed; previous sign-ins were restored.':'Import failed and storage rollback was incomplete. Check the selected apps’ sign-ins before retrying.');
+  }
+  if(rows.some(r=>r.key===SYNCKEY)){
+    sync=cleanConnection(JSON.parse(localStorage.getItem(SYNCKEY)));syncBlocked=false;syncRetryAt=0;pendingChoice=null;clearTimeout(syncTimer);
+    renderSyncUI();persistSums();updateLiveTiles();syncNow();
+  }
+  return rows.length;
+}
+let pendingTransfer=null,transferEpoch=0;
+function resetTransfer(){
+  transferEpoch++;pendingTransfer=null;
+  for(const id of ['#xferMakePanel','#xferUsePanel','#xferOut','#xferCopy','#xferReview'])$(id).hidden=true;
+  for(const id of ['#xferPass','#xferPassConfirm','#xferPass2','#xferIn','#xferOut'])$(id).value='';
+  $('#xferReviewList').replaceChildren();$('#xferList').replaceChildren();$('#xferCreate').disabled=$('#xferImport').disabled=false;
+  setMsg('#xferMsg','');
+}
+function credentialRow(key,label,detail,disabled=false){
+  const row=el('label','xitem'),cb=document.createElement('input');cb.type='checkbox';cb.dataset.k=key;cb.checked=false;cb.disabled=disabled;
+  row.append(cb,el('span',null,label));if(detail)row.append(el('small',null,detail));return row;
+}
+$('#xferMake').addEventListener('click',()=>{
+  resetTransfer();const candidates=transferCandidates();
+  if(!candidates.length){setMsg('#xferMsg','No supported sign-ins found. Connect one of the supported apps first.');return;}
+  for(const c of candidates)$('#xferList').append(credentialRow(c.key,c.label));
+  $('#xferMakePanel').hidden=false;
 });
-$('#xferUse').addEventListener('click', () => { resetTransfer(); $('#xferUsePanel').hidden = false; $('#xferIn').focus(); });
-$('#xferCreate').addEventListener('click', async () => {
-  if (!(window.crypto && crypto.subtle)) { setMsg('#xferMsg', 'This browser cannot encrypt here. Open the dashboard over https and try again.', 'err'); return; }
-  const pass = $('#xferPass').value;
-  if (pass.length < 8) { setMsg('#xferMsg', 'Use a passphrase of at least 8 characters.', 'err'); return; }
-  const items = {}; let total = 0;
-  $('#xferList').querySelectorAll('input:checked').forEach(cb => { const v = localStorage.getItem(cb.dataset.k); if (v != null) { items[cb.dataset.k] = v; total += v.length; } });
-  if (!Object.keys(items).length) { setMsg('#xferMsg', 'Tick at least one item to include.', 'err'); return; }
-  if (total > 150000) { setMsg('#xferMsg', 'That is too much to fit in a code. Untick some items.', 'err'); return; }
-  const btn = $('#xferCreate'); btn.disabled = true; setMsg('#xferMsg', 'Locking…');
-  try {
-    const code = await sealItems(items, pass);
-    $('#xferOut').value = code; $('#xferOut').hidden = false; $('#xferCopy').hidden = false;
-    setMsg('#xferMsg', Object.keys(items).length + ' item(s) locked. Send the code to yourself, import it on the other device with your passphrase, then delete the message.', 'ok');
-  } catch (e) { setMsg('#xferMsg', 'Could not create the code.', 'err'); }
-  finally { btn.disabled = false; }
+$('#xferUse').addEventListener('click',()=>{resetTransfer();$('#xferUsePanel').hidden=false;$('#xferIn').focus();});
+$('#xferCreate').addEventListener('click',async()=>{
+  if(!(window.crypto&&crypto.subtle)){setMsg('#xferMsg','Encryption requires a supported secure browser.','err');return;}
+  const pass=$('#xferPass').value;
+  if(pass!==$('#xferPassConfirm').value||pass.length<12||pass.length>MAX_PASS){setMsg('#xferMsg','Use matching passphrases of at least 12 characters.','err');return;}
+  const items=Object.create(null);
+  try{for(const cb of $('#xferList').querySelectorAll('input:checked')){const k=cb.dataset.k,v=approvedCredential(k,localStorage.getItem(k));if(v!==null)items[k]=v;}}catch(e){setMsg('#xferMsg','Could not read the selected sign-ins.','err');return;}
+  if(!Object.keys(items).length){setMsg('#xferMsg','Select at least one supported sign-in.','err');return;}
+  const request=++transferEpoch;$('#xferCreate').disabled=true;$('#xferOut').hidden=$('#xferCopy').hidden=true;$('#xferOut').value='';setMsg('#xferMsg','Encrypting…');
+  try{
+    const code=await sealItems(items,pass);if(request!==transferEpoch)return;
+    $('#xferOut').value=code;$('#xferOut').hidden=$('#xferCopy').hidden=false;
+    $('#xferPass').value=$('#xferPassConfirm').value='';
+    setMsg('#xferMsg','Code encrypted. Share it only with your own device; communicate the passphrase separately and delete the code after use.','ok');
+  }catch(e){if(request===transferEpoch)setMsg('#xferMsg','Could not create the transfer code.','err');}
+  finally{if(request===transferEpoch)$('#xferCreate').disabled=false;}
 });
-$('#xferCopy').addEventListener('click', async () => {
-  const ta = $('#xferOut');
-  try { await navigator.clipboard.writeText(ta.value); setMsg('#xferMsg', 'Copied. Paste it on your other device under “I have a code”.', 'ok'); }
-  catch (e) { ta.hidden = false; ta.select(); setMsg('#xferMsg', 'Selected. Copy it with Ctrl+C (or the copy option).'); }
+$('#xferCopy').addEventListener('click',async()=>{
+  const ta=$('#xferOut');try{await navigator.clipboard.writeText(ta.value);setMsg('#xferMsg','Encrypted code copied.','ok');}catch(e){ta.select();setMsg('#xferMsg','Selected. Copy the encrypted code.');}
 });
-$('#xferImport').addEventListener('click', async () => {
-  if (!(window.crypto && crypto.subtle)) { setMsg('#xferMsg', 'This browser cannot decrypt here. Open the dashboard over https and try again.', 'err'); return; }
-  if(connecting){setMsg('#xferMsg','Finish connecting GitHub before importing sign-ins.','err');return;}
-  const code = $('#xferIn').value, pass = $('#xferPass2').value;
-  if (!code.trim() || !pass) { setMsg('#xferMsg', 'Paste the code and enter its passphrase.', 'err'); return; }
-  const btn = $('#xferImport'); btn.disabled = true; setMsg('#xferMsg', 'Unlocking…');
-  try {
-    const items = await openCode(code, pass), names = [];
-    for (const [k, v] of Object.entries(items).slice(0, 60)) {
-      if (typeof k !== 'string' || k.length > 200 || typeof v !== 'string' || v.length > MAX_ITEM || OWN_KEYS.has(k)) continue;
-      localStorage.setItem(k, v); names.push(k);
-    }
-    if (!names.length) { setMsg('#xferMsg', 'The code was valid but held nothing this app can import.', 'err'); return; }
-    if (names.includes(SYNCKEY)) {
-      try { const x = cleanConnection(JSON.parse(localStorage.getItem(SYNCKEY))); if (x) { sync = x; syncBlocked = false; syncRetryAt = 0; pendingChoice = null; renderSyncUI(); persistSums(); updateLiveTiles(); syncNow(); } } catch (e) {}
-    }
-    $('#xferIn').value = ''; $('#xferPass2').value = '';
-    setMsg('#xferMsg', 'Imported ' + names.length + ' item(s). ' + (names.includes(SYNCKEY) ? 'Sync is connecting. ' : '') + 'Open your apps again to pick up their sign-ins.', 'ok');
-  } catch (e) {
-    setMsg('#xferMsg', e.message === 'passphrase' ? 'That passphrase does not unlock this code. Check it and try again.' : 'That does not look like a transfer code. Paste the whole thing.', 'err');
-  } finally { btn.disabled = false; }
+$('#xferIn').addEventListener('input',()=>{transferEpoch++;pendingTransfer=null;$('#xferReview').hidden=true;$('#xferReviewList').replaceChildren();$('#xferImport').disabled=false;});
+$('#xferImport').addEventListener('click',async()=>{
+  if(!(window.crypto&&crypto.subtle)){setMsg('#xferMsg','Decryption requires a supported secure browser.','err');return;}
+  const code=$('#xferIn').value,pass=$('#xferPass2').value,request=++transferEpoch;
+  pendingTransfer=null;$('#xferReview').hidden=true;$('#xferReviewList').replaceChildren();$('#xferImport').disabled=true;setMsg('#xferMsg','Unlocking…');
+  try{
+    const decoded=await openCode(code,pass);if(request!==transferEpoch)return;
+    pendingTransfer=transferReview(decoded);
+    $('#xferIn').value=$('#xferPass2').value='';
+    for(const r of pendingTransfer.rows)$('#xferReviewList').append(credentialRow(r.key,r.label,r.unchanged?'Already matches':r.expected===null?'New sign-in':'Replace existing sign-in',r.unchanged));
+    $('#xferReview').hidden=false;
+    setMsg('#xferMsg',(pendingTransfer.rows.length?'Select the sign-ins to import. Nothing has been changed.':'No supported sign-ins to import.')+(pendingTransfer.ignored?' '+pendingTransfer.ignored+' unsupported or invalid item(s) ignored.':''));
+  }catch(e){if(request===transferEpoch)setMsg('#xferMsg',e.message==='passphrase'?'Incorrect passphrase or damaged code.':'Invalid or oversized transfer code.','err');}
+  finally{if(request===transferEpoch)$('#xferImport').disabled=false;}
 });
+$('#applyTransfer').addEventListener('click',()=>{
+  if(!pendingTransfer)return;
+  try{
+    const keys=[...$('#xferReviewList').querySelectorAll('input:checked')].map(cb=>cb.dataset.k);
+    const count=commitTransfer(pendingTransfer,keys);pendingTransfer=null;$('#xferReview').hidden=true;$('#xferReviewList').replaceChildren();
+    setMsg('#xferMsg',count+' sign-in(s) imported. Reopen the relevant apps. Finance may ask for its own decryption passphrase.','ok');
+  }catch(e){setMsg('#xferMsg',e.message,'err');}
+});
+$('#cancelTransfer').addEventListener('click',()=>{resetTransfer();setMsg('#xferMsg','Transfer cancelled. No sign-ins changed.');});
 
 /* ================= in-dashboard app viewer ================= */
 // Apps open in a full-screen layer over the dashboard, with a bar to get back. Works the same in the phone app,
@@ -1760,6 +1922,7 @@ window.addEventListener('storage', e => {
     if(sync)schedulePush();else setSyncStatus('','Disconnected in another tab.');
   }
   if(e.key===SYNC_BACKUP_KEY)renderSyncBackups();
+  if(e.key===SETUP_RECOVERY_KEY)renderSetupRecovery();
 });
 
 hydrateIcons(); buildPickers(); applyLocation(); renderApps(); tick();

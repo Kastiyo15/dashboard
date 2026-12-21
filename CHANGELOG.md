@@ -1,5 +1,28 @@
 # MySpace changelog
 
+## Batch 1C — Backup, import and credential safeguards (21 December 2026)
+
+Baseline: myspace-dashboard-batch-1b.zip; service worker bumped to myspace-v10.
+
+- Added downloadable JSON setup backups, file import, strict version/field validation, a read-only import preview, explicit apply and optional weather-location restore (off by default).
+- Before applying a changed setup, save a full local recovery copy; failed recovery/configuration writes stop the import. Retain up to 10 distinct copies, with manual save, review/restore and download controls. Existing sync-specific recovery history remains separate. No dedicated sign-ins or summary figures are included; app URLs and weather location are included, so treat exports as private.
+- Replaced arbitrary localStorage enumeration with exact schema-checked records for the supplied Finance Tracker, TV & Film and MySpace versions. All selections default off. Invalid/unsupported legacy entries are ignored and counted; finance's saved decryption passphrase is always omitted, and existing identical sign-ins are not overwritten.
+- New MS2 encrypted transfer codes use PBKDF2-SHA256 with 600,000 iterations, random salt and IV, AES-GCM and a matching 12+ character passphrase. MS1 codes are still readable within size bounds, but unapproved records cannot be imported. Both devices must support MS2 before sending a newly generated code.
+- Unlocking only previews; explicit selection applies new/replacement records. Re-read credentials before committing and roll back previously written items if a later localStorage write fails. Storage failures can also prevent rollback; report incomplete rollback rather than claim success. Credentials and decrypted previews are cleared when settings closes.
+- Hardened publisher connection pairing: explicit token and gist ID must both be supplied, avoiding mixed connections. Existing automatic same-origin publishing remains compatible.
+- Added in-app trust-boundary, secret-gist and token-revocation guidance. No migration of stored tokens or Gist summaries in this release: browser storage remains shared across same-origin apps for compatibility, and Gists remain unlisted rather than private.
+
+### Verification and device checklist
+
+Run `node --test tests/*.test.cjs`: 66 passing automated tests (47 previous + 19 new), including actual Node Web Crypto encrypt/decrypt, legacy decode, tamper rejection, stale preview and storage rollback. JavaScript syntax and archive integrity checked. No real GitHub requests or physical-device browser tests performed.
+
+1. Deploy index.html, sw.js and myspace-summary.js together. Reopen MySpace online on both devices.
+2. Download a JSON backup. Import it via file or paste, review the preview, cancel, then test with a temporary app layout. Verify the old full setup appears in recovery copies and location stays unchanged unless selected.
+3. Create an encrypted transfer code using only a test/appropriate connection. Unlock on the other upgraded device; verify no sign-in changes before explicitly selecting import. Test incorrect passphrase and cancellation. Finance may prompt for its own encryption passphrase again.
+4. Confirm existing MySpace, Finance and Film connections, live summaries and sync continue working. Retain previous release and export before any deployment.
+
+Next: Batch 2 — code architecture (no visual overhaul yet).
+
 ## Batch 1B — Safer GitHub sync and conflict resolution (21 December 2026)
 
 Baseline: approved myspace-dashboard-batch-1a.zip. The service worker cache is now myspace-v9.
