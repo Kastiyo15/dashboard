@@ -38,3 +38,8 @@ Opt out per app with `<meta name="myspace-safe-area" content="keep">`. Apps that
 Settings -> "Move sign-ins to another device". Every installed app (home-screen app, desktop app, another browser) has its own storage.
 Create an encrypted code (passphrase, AES-GCM) from a device that is signed in, paste it on the new one. It can include the GitHub sync
 connection and any sign-in kept in localStorage by apps on the same address. Nothing is uploaded.
+
+## Release notes and regression tests
+
+See [CHANGELOG.md](CHANGELOG.md) for Batch 1A changes and the deployment checklist. Run the offline regression suite with Node.js:
+`node --test tests/batch-1a.test.cjs`.
