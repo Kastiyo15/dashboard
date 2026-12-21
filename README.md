@@ -9,6 +9,8 @@ Files: `index.html` (the whole app), `manifest.webmanifest`, `sw.js` (offline), 
 Settings -> Sync with GitHub. Paste a GitHub token with only the `gist` permission. Apps and name sync through a secret gist
 called "MySpace dashboard sync". The token stays in each browser and is never written to the gist. Weather location is per device.
 
+Batch 1B uses a versioned three-way merge against each device's last verified shared setup. Independent app and name edits merge; overlapping field edits, deletion/edit conflicts and incompatible app moves pause layout sync until you review them in Settings. On first upgrade, different setups with no known common revision require an explicit whole-setup choice. Open Settings > Sync with GitHub > Recent sync recovery copies to restore one of up to 10 distinct local pre-sync setups. This does not include sign-in records or live summary values. Upgrade all devices before doing cross-device editing; older releases do not understand revision metadata.
+
 ## Live tile data
 A tile's "Live data" field can point at a summary file: `gist:summary-finance.json` (a file in the sync gist) or a public web address.
 Try it with the samples: set Finance to `sample-finance.json`'s full address, e.g. https://YOURNAME.github.io/dashboard/sample-finance.json.
@@ -41,5 +43,5 @@ connection and any sign-in kept in localStorage by apps on the same address. Not
 
 ## Release notes and regression tests
 
-See [CHANGELOG.md](CHANGELOG.md) for Batch 1A changes and the deployment checklist. Run the offline regression suite with Node.js:
-`node --test tests/batch-1a.test.cjs`.
+See [CHANGELOG.md](CHANGELOG.md) for Batch 1A and Batch 1B changes and deployment checklists. Run the offline regression suites with Node.js:
+`node --test tests/*.test.cjs`.

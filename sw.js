@@ -1,6 +1,6 @@
 // MySpace service worker: keeps the app working offline.
 // Bump CACHE when deploying a new dashboard shell.
-const CACHE = 'myspace-v8';
+const CACHE = 'myspace-v9';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
   './img/coast.webp', './img/contour.webp', './img/cinema.webp', './img/avatar.webp', './myspace-summary.js'];
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];

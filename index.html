@@ -206,6 +206,13 @@ textarea{min-height:92px;resize:vertical;font:12px/1.4 ui-monospace,SFMono-Regul
 .steps a{color:var(--gold)}
 .choice{background:var(--field);border:1px solid #2d4536;border-radius:12px;padding:12px;margin-top:10px;font-size:13px}
 .choice p{margin-bottom:10px;color:var(--sub)}
+.sync-notice{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border:1px solid var(--gold-line);border-radius:12px;margin-top:12px;color:#ecc57e;font-size:14px}
+.sync-notice .smallbtn{flex:none}
+#conflictList{margin:0 0 12px;padding-left:20px;color:var(--sub);font-size:13px;overflow-wrap:anywhere}
+#conflictList .conflict-values{display:block;color:var(--ink);font-size:12px;margin:2px 0 6px}
+#syncBackups{margin-top:12px}
+#syncBackups summary{cursor:pointer;color:var(--sub);font-size:13px}
+#syncBackupList{margin:8px 0}
 .choice .row{flex-wrap:wrap}
 .sep{border:0;border-top:1px solid var(--line);margin:18px 0}
 [hidden]{display:none!important}
@@ -276,6 +283,7 @@ select{width:100%;padding:11px 12px;background:var(--field);border:1px solid #2d
   .live-value{font-size:clamp(42px,12vw,54px)}
   .spark-wrap{height:84px;max-width:50%}
   .live-stat{padding:0 18px}
+  .sync-notice{align-items:flex-start;flex-direction:column}
   .footer{flex-direction:column;align-items:flex-start;gap:4px}
   .vbtn.sq .vlabel{display:none}
   .vtitle{font-size:18px}
@@ -325,6 +333,7 @@ select{width:100%;padding:11px 12px;background:var(--field);border:1px solid #2d
     <div class="wrap">
       <div class="forecast" id="forecast" aria-label="Seven day forecast"><div class="wx-msg">Loading forecast…</div></div>
 
+      <div id="syncNotice" class="sync-notice" hidden role="status"><span>Sync paused: review your conflicting changes.</span><button id="syncNoticeBtn" class="smallbtn" type="button">Review sync</button></div>
       <div class="sectionhead">
         <h2>My apps</h2>
         <div class="acts">
@@ -397,9 +406,17 @@ select{width:100%;padding:11px 12px;background:var(--field);border:1px solid #2d
     </div>
     <div class="choice" id="syncChoice" hidden>
       <p id="choiceText"></p>
+      <ul id="conflictList"></ul>
       <div class="row"><button class="smallbtn" type="button" id="useRemote">Use the GitHub version</button><button class="smallbtn" type="button" id="useLocal">Use this device’s version</button></div>
     </div>
     <div class="msg" id="syncMsg" role="status"></div>
+    <details id="syncBackups">
+      <summary>Recent sync recovery copies</summary>
+      <p class="hint">Up to 10 distinct setups on this device. No dedicated sign-in records or live summary data are included.</p>
+      <p class="hint" id="syncBackupEmpty">No recovery copies yet.</p>
+      <select id="syncBackupList" aria-label="Select a recovery copy" hidden></select>
+      <button class="smallbtn" type="button" id="restoreSyncBackup" hidden>Restore selected setup</button>
+    </details>
   </div>
 
   <hr class="sep">
@@ -477,7 +494,13 @@ async function fetchJson(url, opts = {}, timeout = 15000) {
   const timer = setTimeout(() => controller.abort(), timeout);
   try {
     const response = await fetch(url, { ...opts, signal: controller.signal });
-    if (!response.ok) { const e = new Error('HTTP ' + response.status); e.status = response.status; throw e; }
+    if (!response.ok) {
+      const e = new Error('HTTP ' + response.status); e.status = response.status;
+      if(response.headers&&typeof response.headers.get==='function'){
+        e.retryAfter=response.headers.get('retry-after');e.rateRemaining=response.headers.get('x-ratelimit-remaining');e.rateReset=response.headers.get('x-ratelimit-reset');
+      }
+      throw e;
+    }
     return await response.json();
   } finally { clearTimeout(timer); }
 }
@@ -570,7 +593,7 @@ function sanitize(o) {
   const seen = new Set();
   const tiles = o.tiles.slice(0, 60).filter(t => t && typeof t === 'object').map(t => {
     let id = str(t.id, 16) || uid(); if (seen.has(id)) id = uid(); seen.add(id);
-    let icon = ICONS[t.icon] ? t.icon : 'grid', color = COLORS[t.color] ? t.color : 'green';
+    let icon = Object.prototype.hasOwnProperty.call(ICONS,t.icon) ? t.icon : 'grid', color = Object.prototype.hasOwnProperty.call(COLORS,t.color) ? t.color : 'green';
     let art = ART_KEYS.includes(t.art) ? t.art : '';
     if (t.art === undefined || t.art === null) { // saved before backgrounds existed: give the two starter tiles the new look
       if (id === 'finance') { art = 'contour'; if (icon === 'wallet' && color === 'green') { icon = 'coins'; color = 'gold'; } }
@@ -589,7 +612,7 @@ let storageOk = true;
 function save(o = {}) {
   const edit = o.touch !== false;
   if (edit) state.updated = Date.now();
-  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { storageOk = false; updateFooter(); }
+  try { localStorage.setItem(KEY, JSON.stringify(state)); storageOk = true; } catch (e) { storageOk = false; updateFooter(); }
   if (edit) schedulePush();
 }
 let state = load();
@@ -829,11 +852,12 @@ $('#tileForm').addEventListener('submit', e => {
   const fields = { name, sub: str($('#fSub').value, 60), url, icon: pickIcon, color: pickColor, data: liveData, art: pickArt, open: ['', 'inside', 'tab'].includes($('#fOpen').value) ? $('#fOpen').value : '' };
   const target = editId && state.tiles.find(x => x.id === editId);
   if (target) { if (target.data !== fields.data) invalidateSum(target.id); Object.assign(target, fields); }
-  else state.tiles.push({ id: uid(), ...fields });
+  else { if (state.tiles.length >= MAX_TILES) { $('#tileMsg').textContent = 'The dashboard supports up to 60 apps.'; return; } let id; do{id=uid();}while(state.tiles.some(t=>t.id===id));state.tiles.push({id,...fields}); }
   save(); persistSums(); renderApps(); tileDlg.close();
   refreshSummaries();
 });
 $('#tileCancel').addEventListener('click', () => tileDlg.close());
+tileDlg.addEventListener('close', () => { if(sync && !pendingChoice) schedulePush(); });
 $('#tileDelete').addEventListener('click', () => {
   const b = $('#tileDelete');
   if (!deleteArmed) { deleteArmed = true; b.textContent = 'Tap again to delete'; b.classList.add('armed'); return; }
@@ -1086,24 +1110,215 @@ function liveEl(t) {
 
 /* ================= GitHub Gist sync ================= */
 const SYNCKEY = 'myspace.sync.v1', GIST_DESC = 'MySpace dashboard sync', GIST_FILE = 'myspace.json';
-// The token and gist id live only in this browser. They are never put in the gist or the export text.
-let sync = (() => { try { const x = JSON.parse(localStorage.getItem(SYNCKEY)); return x && x.token && x.gistId ? x : null; } catch (e) { return null; } })();
-const saveSyncKey = () => { try { sync && sync.gistId ? localStorage.setItem(SYNCKEY, JSON.stringify(sync)) : localStorage.removeItem(SYNCKEY); } catch (e) {} };
-let syncBusy = false, syncAgain = false, syncTimer = null, syncBlocked = false, pendingChoice = null;
-let syncStatus = { kind: '', text: '' };
-
-const isPristine = () => state.name === DEFAULTS.name && JSON.stringify(state.tiles) === JSON.stringify(DEFAULTS.tiles);
-const payload = () => JSON.stringify({ app: 'myspace', v: 1, updated: state.updated, name: state.name, tiles: state.tiles });
-const hhmm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
-
+const SYNC_META_KEY = 'myspace.syncmeta.v1', SYNC_BACKUP_KEY = 'myspace.syncbackups.v1';
+const MAX_HISTORY = 12, MAX_ANCESTORS = 32, MAX_BACKUPS = 10, MAX_TILES = 60;
+const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+const snapshot = s => ({ name: s.name, tiles: clone(s.tiles) });
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const validRevision = x => typeof x === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(x);
+const revisionId = () => 'r-' + (window.crypto && typeof window.crypto.randomUUID === 'function' ? window.crypto.randomUUID() : Date.now().toString(36) + '-' + uid() + '-' + uid());
+// Deterministic identity for legacy files, independent of their unreliable timestamps.
+// The fingerprint identifies content for reconciliation, not for authentication.
+function legacyRevision(config) {
+  let h = 14695981039346656037n;
+  for (const c of JSON.stringify(config)) { h ^= BigInt(c.codePointAt(0)); h = BigInt.asUintN(64, h * 1099511628211n); }
+  return 'legacy-' + h.toString(16).padStart(16, '0');
+}
+function normalizedConfig(o) {
+  if (!o || typeof o !== 'object' || typeof o.name !== 'string' || !o.name.trim() ||
+      o.name.length > 30 || !Array.isArray(o.tiles) || o.tiles.length > MAX_TILES) return null;
+  const seen = new Set();
+  for (const t of o.tiles) {
+    if (!t || typeof t !== 'object' || typeof t.id !== 'string' || !t.id.trim() || t.id.length > 16 ||
+        seen.has(t.id.trim()) || typeof t.name !== 'string' || !t.name.trim() || t.name.length > 40) return null;
+    if (t.sub != null && (typeof t.sub !== 'string' || t.sub.length > 60)) return null;
+    for (const key of ['url','data']) {
+      if (t[key] != null && (typeof t[key] !== 'string' || t[key].length > 500 || (t[key].trim() && !(key === 'url' ? cleanUrl(t[key]) : cleanData(t[key]))))) return null;
+    }
+    if (t.icon != null && !own(ICONS,t.icon)) return null;
+    if (t.color != null && !own(COLORS,t.color)) return null;
+    if (t.art != null && !ART_KEYS.includes(t.art)) return null;
+    if (t.open != null && !['','inside','tab'].includes(t.open)) return null;
+    seen.add(t.id.trim());
+  }
+  const clean = sanitize({ name: o.name, tiles: o.tiles, location: null });
+  return clean ? snapshot(clean) : null;
+}
+function cleanRecord(r) {
+  const config = r && normalizedConfig(r.config);
+  if (!config || !validRevision(r.revision)) return null;
+  return { config, revision: r.revision, ancestors: Array.isArray(r.ancestors) ? [...new Set(r.ancestors.filter(validRevision).filter(x => x !== r.revision))].slice(0, MAX_ANCESTORS) : [],
+    updated: validTime(r.updated) ? r.updated : 0 };
+}
 function parseRemote(g) {
   const f = g && g.files && g.files[GIST_FILE];
-  if (!f || typeof f.content !== 'string') return null;
+  if (!f || f.truncated || typeof f.content !== 'string') return null;
   try {
     const o = JSON.parse(f.content);
-    const s = sanitize({ ...o, location: null });
-    return s ? { name: s.name, tiles: s.tiles, updated: s.updated } : null;
+    if (!o || (o.app !== undefined && o.app !== 'myspace') || (o.v !== undefined && o.v !== 1)) return null;
+    const config = normalizedConfig(o);
+    if (!config) return null;
+    return cleanRecord({ config, revision: validRevision(o.revision) ? o.revision : legacyRevision(config),
+      ancestors: validRevision(o.revision) ? o.ancestors : [], updated: o.updated });
   } catch (e) { return null; }
+}
+const sameRecord = (a, b) => !!(a && b && a.revision === b.revision && same(a.config, b.config));
+function recordFor(config, ...parents) {
+  const ancestors = [];
+  const known=parents.filter(Boolean);
+  for (const p of known) if(!ancestors.includes(p.revision))ancestors.push(p.revision);
+  for(let i=0;i<MAX_ANCESTORS;i++)for(const p of known){const id=p.ancestors[i];if(id&&!ancestors.includes(id))ancestors.push(id);}
+  return { config: clone(config), revision: revisionId(), ancestors: ancestors.slice(0, MAX_ANCESTORS), updated: Date.now() };
+}
+const payload = r => JSON.stringify({ app: 'myspace', v: 1, updated: r.updated, ...r.config, revision: r.revision, ancestors: r.ancestors });
+function syncSafety(text) { const e = new Error(text); e.safeSync = true; return e; }
+function writeLocal(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); }
+  catch (e) { throw syncSafety('Could not save recovery data on this device. Sync paused; your setup is retained. Free browser storage and retry.'); }
+}
+function readMeta(gistId) {
+  try {
+    const m = JSON.parse(localStorage.getItem(SYNC_META_KEY));
+    if (m && m.gistId === gistId) return { gistId, history: Array.isArray(m.history) ? m.history.map(cleanRecord).filter(Boolean).slice(0, MAX_HISTORY) : [],
+      pending: cleanRecord(m.pending) };
+  } catch (e) {}
+  return { gistId, history: [], pending: null };
+}
+function remember(meta, r) {
+  meta.history = [clone(r), ...meta.history.filter(x => x.revision !== r.revision)].slice(0, MAX_HISTORY);
+}
+function commitMeta(meta) { writeLocal(SYNC_META_KEY, meta); }
+// A timeout after PATCH may mean the write actually succeeded. Recover its identity
+// from the next GET instead of re-sending a potentially stale payload.
+function recoverPending(meta, remote) {
+  if (!meta.pending) return;
+  const p = meta.pending;
+  if (sameRecord(p, remote) || remote.ancestors.includes(p.revision)) remember(meta, p);
+  meta.pending = null; commitMeta(meta);
+}
+function readBackups() {
+  try {
+    const b = JSON.parse(localStorage.getItem(SYNC_BACKUP_KEY));
+    return Array.isArray(b) ? b.filter(x => x && validRevision(x.id) && validTime(x.time) && typeof x.reason === 'string' && normalizedConfig(x.config)).slice(0, MAX_BACKUPS) : [];
+  } catch (e) { return []; }
+}
+function backupConfigs(...items) {
+  let backups = readBackups();
+  for (const item of items) {
+    if (!item || !item.config) continue;
+    const config = normalizedConfig(item.config);
+    if (!config) throw syncSafety('The setup is invalid. No sync changes were uploaded.');
+    const existing=backups.find(b=>same(b.config,config));
+    backups=backups.filter(b=>!same(b.config,config));
+    backups.unshift({ id: existing?existing.id:revisionId(), time: Date.now(), reason: item.reason, config });
+  }
+  backups = backups.slice(0, MAX_BACKUPS);
+  writeLocal(SYNC_BACKUP_KEY, backups); renderSyncBackups();
+}
+function renderSyncBackups() {
+  const list = $('#syncBackupList'), previous = list.value, backups = readBackups();
+  list.replaceChildren();
+  for (const b of backups) { const opt = el('option', null, stamp(b.time) + ' · ' + b.reason + ' (' + b.config.tiles.length + ' apps)'); opt.value = b.id; list.append(opt); }
+  if (backups.some(b => b.id === previous)) list.value = previous;
+  $('#syncBackupEmpty').hidden = !!backups.length;
+  list.hidden = !backups.length;
+  $('#restoreSyncBackup').hidden = !backups.length;
+  $('#restoreSyncBackup').disabled = syncBusy || !!pendingChoice || connecting;
+}
+function restoreSyncBackup(id) {
+  if (syncBusy || pendingChoice || connecting || tileDlg.open) return false;
+  const b = readBackups().find(x => x.id === id);
+  if (!b) return false;
+  const config = normalizedConfig(b.config);
+  if (!config || same(config, snapshot(state))) return false;
+  backupConfigs({config:snapshot(state), reason:'Before recovery'});
+  applyConfig(config, Date.now()); schedulePush();
+  setSyncStatus('', 'Backup restored on this device. ' + (sync ? 'Sync will check for other changes.' : 'Your GitHub copy is unchanged.'));
+  return true;
+}
+
+// Three-way merge: compare each field against the last common snapshot, not clock time.
+function conflictValue(value,key) {
+  if(value===undefined||value===null)return 'Removed';
+  if(typeof value==='object')return value.name?'Keep '+value.name:'Changed';
+  if(value==='')return 'Not set';
+  if(key==='url'||key==='data'){
+    if(String(value).startsWith('gist:'))return String(value);
+    try{const u=new URL(value);return (u.host+u.pathname).slice(0,90)+(u.search||u.hash?' (parameters hidden)':'');}catch(e){return 'Address changed';}
+  }
+  return String(value).slice(0,100);
+}
+function mergeConfigs(base, local, remote, prefer = 'local') {
+  const conflicts = [], details=[];
+  const choose = (b, l, r, label, key) => {
+    if (same(l, r)) return l;
+    if (same(l, b)) return r;
+    if (same(r, b)) return l;
+    conflicts.push(label); details.push({label,local:conflictValue(l,key),remote:conflictValue(r,key)}); return prefer === 'remote' ? r : l;
+  };
+  const name = choose(base.name, local.name, remote.name, 'Dashboard name');
+  const maps = [base, local, remote].map(s => new Map(s.tiles.map(t => [t.id, t])));
+  const ids = [...new Set(maps.flatMap(m => [...m.keys()]))], merged = new Map();
+  for (const id of ids) {
+    const [b, l, r] = maps.map(m => m.get(id));
+    const label = (l || r || b).name;
+    if (!b || !l || !r) {
+      const selected = choose(b, l, r, (!l || !r) && b ? label + ' · deletion vs edit' : label + ' · app');
+      if (selected) merged.set(id, clone(selected));
+      continue;
+    }
+    const out = { id };
+    for (const key of ['name','sub','url','icon','color','data','art','open']) out[key] = choose(b[key], l[key], r[key], label + ' · ' + ({sub:'description',url:'web address',data:'live data',art:'background',open:'opening mode'}[key] || key), key);
+    merged.set(id, out);
+  }
+  // Detect conflicting moves among existing apps present on both devices.
+  // Additions/deletions alone do not count as a reorder.
+  const shared = new Set(base.tiles.map(t=>t.id).filter(id=>maps[1].has(id)&&maps[2].has(id)&&merged.has(id)));
+  const relative = s => s.tiles.map(t=>t.id).filter(id=>shared.has(id));
+  const bOrder=relative(base), lOrder=relative(local), rOrder=relative(remote);
+  const lMoved=!same(bOrder,lOrder), rMoved=!same(bOrder,rOrder);
+  let primary=remote, secondary=local;
+  if (lMoved && rMoved && !same(lOrder,rOrder)) {
+    conflicts.push('App order');
+    details.push({label:'App order',local:local.tiles.map(t=>t.name).join(' → ').slice(0,120),remote:remote.tiles.map(t=>t.name).join(' → ').slice(0,120)});
+    if (prefer === 'local') { primary=local; secondary=remote; }
+  } else if (lMoved && !rMoved) { primary=local; secondary=remote; }
+  const order = primary.tiles.map(t=>t.id).filter(id=>merged.has(id));
+  const other = secondary.tiles.map(t=>t.id).filter(id=>merged.has(id));
+  // Insert additions from the other side next to their nearest surviving following app.
+  for (let i=0;i<other.length;i++) {
+    const id=other[i]; if (order.includes(id)) continue;
+    const next=other.slice(i+1).find(x=>order.includes(x));
+    if (next) order.splice(order.indexOf(next),0,id); else order.push(id);
+  }
+  for (const id of merged.keys()) if (!order.includes(id)) order.push(id);
+  return { config: {name,tiles:order.map(id=>merged.get(id))}, conflicts, details };
+}
+function planSync(local, remote, history, pristine, prefer='local') {
+  if (same(local, remote.config)) return { config: remote.config, conflicts: [], mode:'merge' };
+  const latest = history[0];
+  if (!latest && pristine) return { config: remote.config, conflicts:[], mode:'merge' };
+  // The newest known revision must be the same as, or an ancestor of, the
+  // incoming copy. A concurrent branch can merge from an older known ancestor.
+  let base = history.find(r => sameRecord(r, remote) || remote.ancestors.includes(r.revision));
+  const knownOlder = latest && history.slice(1).some(r => sameRecord(r, remote));
+  const collision = history.some(r=>r.revision===remote.revision&&!same(r.config,remote.config));
+  if (latest && same(latest.config, remote.config)) base = latest;
+  if (!base || knownOlder || collision) return { config: prefer==='remote'?remote.config:local, conflicts:[collision?'GitHub content changed without a new revision':knownOlder?'GitHub contains an earlier saved revision':'No verified common sync history'], mode:'whole' };
+  const merged=mergeConfigs(base.config,local,remote.config,prefer);
+  if (merged.config.tiles.length > MAX_TILES) return { config:prefer==='remote'?remote.config:local, conflicts:['Combined setup exceeds the 60-app limit'], mode:'whole' };
+  return { ...merged, mode:'merge' };
+}
+
+function cleanConnection(x) { return x && typeof x.token === 'string' && x.token.trim() && typeof x.gistId === 'string' && /^[\w-]{1,100}$/.test(x.gistId) ? { token:x.token, gistId:x.gistId, lastSync:validTime(x.lastSync)?x.lastSync:0 } : null; }
+let sync = (() => { try { return cleanConnection(JSON.parse(localStorage.getItem(SYNCKEY))); } catch (e) { return null; } })();
+let syncBusy = false, syncAgain = false, syncTimer = null, syncBlocked = false, pendingChoice = null, connecting = false;
+let syncStatus = { kind: '', text: '' }, syncRetryAt=0;
+const isPristine = () => state.updated === 0 && same(snapshot(state), snapshot(DEFAULTS));
+const hhmm = t => { const d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+function saveSyncKey() {
+  try { if (sync && sync.gistId) localStorage.setItem(SYNCKEY, JSON.stringify(sync)); else localStorage.removeItem(SYNCKEY); }
+  catch (e) { throw syncSafety('The GitHub connection could not be saved in this browser.'); }
 }
 async function gh(method, path, body, token) {
   return fetchJson('https://api.github.com' + path, {
@@ -1112,128 +1327,217 @@ async function gh(method, path, body, token) {
     body: body ? JSON.stringify(body) : undefined
   }, 20000);
 }
-const api = (m, p, b) => gh(m, p, b, sync.token);
-
-function setSyncStatus(kind, text) {
-  syncStatus = { kind, text };
-  const m = $('#syncMsg'); m.textContent = text; m.className = 'msg' + (kind ? ' ' + kind : '');
-  updateFooter();
+function setSyncStatus(kind,text) {
+  syncStatus={kind,text}; const m=$('#syncMsg'); m.textContent=text; m.className='msg'+(kind?' '+kind:''); updateFooter();
 }
 function explainSyncError(e) {
-  if (e.status === 401) { syncBlocked = true; return ['err', 'GitHub rejected the token. Make a new one and connect again.']; }
-  if (e.status === 403 || e.status === 429) return ['err', 'GitHub refused the request. Check the token has the gist permission, or wait a few minutes if you hit a rate limit.'];
-  if (e.status === 404) { syncBlocked = true; return ['err', 'The sync gist could not be found. Disconnect this device and connect again.']; }
-  if (e instanceof TypeError || !navigator.onLine) return ['', 'Offline. Your changes are saved here and will sync when you are back online.'];
-  return ['err', 'Sync failed (' + (e.message || 'unknown error') + '). It will retry.'];
+  if (e.safeSync) return ['err',e.message];
+  if (e.status===401) { syncBlocked=true; return ['err','GitHub rejected the token. Disconnect and reconnect with a valid token.']; }
+  if (e.status===403 || e.status===429) {
+    const now=Date.now(), raw=e.retryAfter, retry=raw&&/^\d+$/.test(raw)?now+Number(raw)*1000:raw?Date.parse(raw):0;
+    const reset=e.rateRemaining==='0'?Number(e.rateReset)*1000:0;
+    syncRetryAt=Math.min(now+24*HOUR,Math.max(now+MINUTE,Number.isFinite(retry)?retry:0,Number.isFinite(reset)?reset:0));
+    return ['err','GitHub refused the request. Check permission or retry after '+stamp(syncRetryAt)+'.'];
+  }
+  if (e.status===404) { syncBlocked=true; return ['err','The sync gist was not found. Disconnect and reconnect.']; }
+  if (navigator.onLine===false) return ['','Offline. Changes remain on this device until sync can resume.'];
+  return ['err','Sync could not be verified. Your local setup is retained; retry after checking your connection.'];
 }
 function renderSyncUI() {
-  const connected = !!(sync && sync.gistId);
-  $('#syncOff').hidden = connected || !!pendingChoice;
-  $('#syncOn').hidden = !connected;
-  $('#syncChoice').hidden = !pendingChoice;
+  const connected=!!(sync&&sync.gistId);
+  $('#syncOff').hidden=connected;
+  $('#syncOn').hidden=!connected;
+  $('#syncChoice').hidden=!pendingChoice;
+  $('#syncNotice').hidden=!pendingChoice;
+  $('#syncNowBtn').disabled=syncBusy || connecting || !!pendingChoice;
+  $('#useLocal').disabled=$('#useRemote').disabled=syncBusy || connecting;
+  $('#connectBtn').disabled=connecting||syncBusy;
+  renderSyncBackups();
 }
-function adoptRemote(r) {
-  state.name = r.name; state.tiles = r.tiles; state.updated = r.updated;
-  save({ touch: false }); persistSums(); renderApps(); tick();
-  if (setDlg.open) { $('#sName').value = state.name; $('#sData').value = exportText(); }
-}
-async function pushState() {
-  await api('PATCH', '/gists/' + sync.gistId, { files: { [GIST_FILE]: { content: payload() } } });
-}
-function markSynced() { sync.lastSync = Date.now(); saveSyncKey(); setSyncStatus('ok', 'Synced at ' + hhmm(sync.lastSync) + '.'); }
-
-async function syncNow() {
-  if (!sync || !sync.gistId || syncBlocked) return;
-  if (syncBusy) { syncAgain = true; return; }
-  syncBusy = true; clearTimeout(syncTimer);
-  const activeSync = sync, gistId = sync.gistId;
-  let read = false;
-  setSyncStatus('', 'Syncing…');
-  try {
-    const gist = await api('GET', '/gists/' + gistId);
-    if (sync !== activeSync) return;
-    read = true;
-    const remote = parseRemote(gist), needsPush = !remote || remote.updated < state.updated;
-    if (remote && remote.updated > state.updated) adoptRemote(remote);
-    ingestGist(gist, gistId);
-    if (needsPush) await pushState();
-    if (sync === activeSync) markSynced();
-  } catch (e) {
-    if (sync === activeSync) {
-      if (!read) gistReadFailed(gistId);
-      const [k, t] = explainSyncError(e); setSyncStatus(k, t);
-    }
+function showConflict(local, remote, plan) {
+  pendingChoice={local:clone(local),remote:clone(remote),mode:plan.mode,conflicts:[...plan.conflicts]};
+  const whole=plan.mode==='whole';
+  $('#choiceText').textContent=(whole?'Choose the complete setup to use. Both versions will be backed up before changes are made.':'Both devices changed the same items. Other independent changes will merge automatically.')+' This device: '+local.tiles.length+' apps. GitHub: '+remote.config.tiles.length+' apps.';
+  const list=$('#conflictList');list.replaceChildren();
+  if(whole){
+    const describe=c=>c.name+' · '+(c.tiles.slice(0,5).map(t=>t.name).join(', ')||'No apps')+(c.tiles.length>5?' and '+(c.tiles.length-5)+' more':'');
+    list.append(el('li',null,'This device: '+describe(local)),el('li',null,'GitHub: '+describe(remote.config)));
   }
-  finally { syncBusy = false; if (syncAgain) { syncAgain = false; syncNow(); } }
+  for(const [i,label] of plan.conflicts.slice(0,8).entries()){
+    const item=el('li',null,label),detail=plan.details&&plan.details[i];
+    if(detail)item.append(el('small','conflict-values','This device: '+detail.local+' | GitHub: '+detail.remote));
+    list.append(item);
+  }
+  if(plan.conflicts.length>8)list.append(el('li',null,'And '+(plan.conflicts.length-8)+' more'));
+  $('#useLocal').textContent=whole?'Use this device’s setup':'Keep this device’s conflicting edits';
+  $('#useRemote').textContent=whole?'Use GitHub’s setup':'Keep GitHub’s conflicting edits';
+  renderSyncUI();setSyncStatus('err','Sync paused. Review the conflict in Settings. Your data is retained on both sides.');
+}
+function applyConfig(config,updated) {
+  if (same(snapshot(state), config)) return;
+  // Persist the changed copy BEFORE touching memory or acknowledging a sync.
+  const priorExport=exportText(), next={...state,name:config.name,tiles:clone(config.tiles),updated};
+  writeLocal(KEY,next);state=next;storageOk=true;
+  persistSums();renderApps();tick();refreshSummaries();
+  if(setDlg.open){$('#sName').value=state.name;if($('#sData').value===priorExport)$('#sData').value=exportText();}
+}
+function readSharedSetup() {
+  if (!storageOk || tileDlg.open) return;
+  try {
+    const raw=localStorage.getItem(KEY), parsed=raw&&JSON.parse(raw), stored=normalizedConfig(parsed)&&sanitize(parsed);
+    if(stored&&!same(stored,state)){
+      const locationChanged=!same(stored.location,state.location), priorExport=exportText();
+      state=stored;persistSums();renderApps();tick();refreshSummaries();
+      if(locationChanged){applyLocation();loadWeather(true);}
+      if(setDlg.open){$('#sName').value=state.name;if($('#sData').value===priorExport)$('#sData').value=exportText();}
+    }
+  }catch(e){}
+}
+function markSynced(session) {
+  if(sync!==session)return;
+  session.lastSync=Date.now();saveSyncKey();setSyncStatus('ok','Synced at '+hhmm(session.lastSync)+'.');
+}
+async function readRemote(session) {
+  const g=await gh('GET','/gists/'+encodeURIComponent(session.gistId),null,session.token);
+  if(sync!==session)return null;
+  if(!g||g.id!==session.gistId)throw syncSafety('GitHub returned an unexpected gist. No setup changes uploaded.');
+  ingestGist(g,session.gistId);
+  const r=parseRemote(g);
+  if(!r)throw syncSafety('GitHub setup is missing, truncated or invalid. Nothing uploaded. Restore a valid myspace.json from GitHub before retrying.');
+  return r;
+}
+async function syncNow(decision=null) {
+  if(!sync||!sync.gistId||syncBlocked||connecting||Date.now()<syncRetryAt)return;
+  if(syncBusy){if(!decision)syncAgain=true;return;}
+  if(navigator.onLine===false){if(!pendingChoice)setSyncStatus('','Offline. Changes remain on this device.');return;}
+  if(!storageOk){setSyncStatus('err','Local storage is unavailable. Sync paused for safety.');return;}
+  syncBusy=true;clearTimeout(syncTimer);renderSyncUI();
+  const session=sync, choice=decision?pendingChoice:null;
+  let read=false;
+  if(!pendingChoice)setSyncStatus('','Checking GitHub…');
+  try {
+    const remote=await readRemote(session);
+    if(sync!==session||!remote)return;
+    read=true;
+    if(pendingChoice&&!decision)return; // keep live summaries refreshing, but never automatically resolve a conflict
+    if(tileDlg.open){setSyncStatus('','Finish editing the app before syncing.');return;}
+    readSharedSetup();
+    const local=snapshot(state),meta=readMeta(session.gistId);
+    recoverPending(meta,remote);
+    let plan=planSync(local,remote,meta.history,isPristine(),decision||'local');
+    if(plan.conflicts.length){
+      const approved=choice&&same(choice.local,local)&&sameRecord(choice.remote,remote)&&choice.mode===plan.mode&&same(choice.conflicts,plan.conflicts);
+      if(!approved){showConflict(local,remote,plan);return;}
+    }
+    pendingChoice=null;
+    if(same(plan.config,remote.config)){
+      if(!same(local,remote.config))backupConfigs({config:local,reason:'Before receiving GitHub setup'});
+      applyConfig(remote.config,remote.updated||Date.now());
+      remember(meta,remote);meta.pending=null;commitMeta(meta);markSynced(session);return;
+    }
+    // Gist PATCH has no documented compare-and-swap guarantee. Re-read the
+    // setup immediately before writing, then verify it afterwards.
+    const checked=await readRemote(session);
+    if(sync!==session||!checked)return;
+    readSharedSetup();
+    if(tileDlg.open||!sameRecord(remote,checked)||!same(local,snapshot(state))){
+      setSyncStatus('','Setup changed during sync. Checking again shortly…');
+      if(!tileDlg.open)schedulePush();return;
+    }
+    const next=recordFor(plan.config,checked,...meta.history.slice(0,1));
+    backupConfigs({config:local,reason:'Before syncing this device'},{config:checked.config,reason:'Before updating GitHub'});
+    applyConfig(next.config,next.updated);
+    remember(meta,checked);meta.pending=next;commitMeta(meta);
+    setSyncStatus('','Saving setup to GitHub…');
+    await gh('PATCH','/gists/'+encodeURIComponent(session.gistId),{files:{[GIST_FILE]:{content:payload(next)}}},session.token);
+    if(sync!==session)return;
+    const verified=await readRemote(session);
+    if(sync!==session||!verified)return;
+    if(sameRecord(next,verified)){
+      readSharedSetup();
+      remember(meta,next);meta.pending=null;commitMeta(meta);
+      if(same(snapshot(state),next.config))markSynced(session);
+      else schedulePush();
+    } else {
+      // The write may have landed just before another device's write.
+      // Keep our intent and previous base so the next pass can reconcile.
+      setSyncStatus('','GitHub changed while saving. Your local changes are retained.');
+      schedulePush();
+    }
+  }catch(e){
+    if(sync===session){
+      if(!read&&!e.safeSync)gistReadFailed(session.gistId);
+      const [k,t]=explainSyncError(e);setSyncStatus(k,t);
+    }
+  }finally{
+    syncBusy=false;renderSyncUI();
+    if(syncAgain){syncAgain=false;if(!pendingChoice)schedulePush();}
+  }
 }
 function schedulePush() {
-  if (!sync || !sync.gistId || syncBlocked) return;
-  clearTimeout(syncTimer); setSyncStatus('', 'Saving to GitHub shortly…');
-  syncTimer = setTimeout(syncNow, 1500);
+  if(!sync||!sync.gistId||syncBlocked||connecting||Date.now()<syncRetryAt)return;
+  clearTimeout(syncTimer);
+  if(pendingChoice){setSyncStatus('err','Sync paused. Review the conflict in Settings.');return;}
+  if(navigator.onLine===false){setSyncStatus('','Offline. Changes saved on this device.');return;}
+  setSyncStatus('','Local changes waiting to sync…');syncTimer=setTimeout(()=>syncNow(),1500);
 }
-async function findGist() {
-  for (let page = 1; page <= 5; page++) {
-    const list = await api('GET', '/gists?per_page=100&page=' + page);
-    const hit = list.find(g => g.description === GIST_DESC && g.files && g.files[GIST_FILE]);
-    if (hit) return hit;
-    if (list.length < 100) break;
+async function findGist(token) {
+  const hits=[];
+  for(let page=1;page<=5;page++){
+    const list=await gh('GET','/gists?per_page=100&page='+page,null,token);
+    if(!Array.isArray(list))throw syncSafety('GitHub returned an invalid gist list.');
+    hits.push(...list.filter(g=>g&&g.description===GIST_DESC&&g.files&&g.files[GIST_FILE]));
+    if(hits.length>1)throw syncSafety('More than one MySpace sync gist was found. Rename the duplicate gists before connecting.');
+    if(list.length<100)return hits[0]||null;
   }
-  return null;
+  if(hits.length===1)return hits[0];
+  throw syncSafety('Could not safely locate your MySpace gist. No new gist was created.');
 }
-function finishConnect() { saveSyncKey(); pendingChoice = null; renderSyncUI(); persistSums(); updateLiveTiles(); markSynced(); setTimeout(syncNow, 0); } // the extra sync also reads any live-data files
-
 async function connectSync(token) {
-  token = token.trim();
-  if (!token) { setSyncStatus('err', 'Paste your GitHub token first.'); return; }
-  const btn = $('#connectBtn'); btn.disabled = true;
-  sync = { token, gistId: '', lastSync: 0 }; syncBlocked = false; pendingChoice = null;
-  setSyncStatus('', 'Connecting to GitHub…');
-  try {
-    // A setup that predates sync has no timestamp yet. Give it one so it can be compared.
-    if (!state.updated && !isPristine()) { state.updated = Date.now(); save({ touch: false }); }
-    const found = await findGist();
-    if (!found) {
-      const made = await api('POST', '/gists', { description: GIST_DESC, public: false, files: { [GIST_FILE]: { content: payload() } } });
-      sync.gistId = made.id; finishConnect(); return;
+  token=token.trim();
+  if(!token){setSyncStatus('err','Paste your GitHub token first.');return;}
+  if(connecting||syncBusy)return;
+  connecting=true;syncBlocked=false;syncRetryAt=0;pendingChoice=null;renderSyncUI();setSyncStatus('','Connecting to GitHub…');
+  let connected=false;
+  try{
+    const found=await findGist(token);
+    let initial=null, gid=found&&found.id;
+    if(!gid){
+      initial=recordFor(snapshot(state));
+      const made=await gh('POST','/gists',{description:GIST_DESC,public:false,files:{[GIST_FILE]:{content:payload(initial)}}},token);
+      gid=made&&made.id;
     }
-    const remote = parseRemote(await api('GET', '/gists/' + found.id));
-    sync.gistId = found.id;
-    if (!remote) { await pushState(); finishConnect(); return; }
-    const same = remote.name === state.name && JSON.stringify(remote.tiles) === JSON.stringify(state.tiles);
-    if (same) { if (remote.updated > state.updated) { state.updated = remote.updated; save({ touch: false }); } finishConnect(); return; }
-    if (isPristine()) { adoptRemote(remote); finishConnect(); return; }
-    // Both sides hold different content: let the person choose.
-    pendingChoice = { remote };
-    $('#choiceText').textContent = 'Your GitHub copy has ' + remote.tiles.length + ' apps' + (remote.updated ? ' (last changed ' + new Date(remote.updated).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) + ')' : '') +
-      '. This device has its own set of ' + state.tiles.length + '. Which should both devices use?';
-    renderSyncUI(); setSyncStatus('', '');
-  } catch (e) {
-    const [k, t] = explainSyncError(e);
-    if (e.status === 401) { setSyncStatus('err', 'GitHub rejected that token. Check you copied all of it, then try again.'); }
-    else setSyncStatus(k || 'err', t);
-    sync = null; syncBlocked = false;
-  } finally { btn.disabled = false; }
+    const candidate=cleanConnection({token,gistId:gid,lastSync:0});
+    if(!candidate)throw syncSafety('GitHub did not return a valid gist ID.');
+    sync=candidate;saveSyncKey();connected=true;
+    if(initial){const meta=readMeta(gid);meta.pending=initial;commitMeta(meta);}
+    persistSums();updateLiveTiles();
+  }catch(e){
+    if(!connected)sync=null;
+    const [k,t]=explainSyncError(e);setSyncStatus(k||'err',t);syncBlocked=false;
+  }finally{connecting=false;renderSyncUI();}
+  if(connected)await syncNow();
 }
-$('#syncForm').addEventListener('submit', e => { e.preventDefault(); connectSync($('#sToken').value); });
-$('#useRemote').addEventListener('click', () => {
-  if (!pendingChoice) return;
-  adoptRemote(pendingChoice.remote); finishConnect();
-});
-$('#useLocal').addEventListener('click', async () => {
-  if (!pendingChoice) return;
-  state.updated = Date.now(); save({ touch: false });
-  try { await pushState(); finishConnect(); } catch (e) { const [k, t] = explainSyncError(e); setSyncStatus(k || 'err', t); }
-});
-$('#syncNowBtn').addEventListener('click', () => { syncBlocked = false; syncNow(); });
-$('#disconnectBtn').addEventListener('click', () => {
-  sync = null; saveSyncKey(); clearTimeout(syncTimer); syncBlocked = false; pendingChoice = null;
-  persistSums(); updateLiveTiles();
-  $('#sToken').value = ''; renderSyncUI(); setSyncStatus('', 'Disconnected. Your gist stays on GitHub; delete it there if you no longer want it.');
+function disconnectSync() {
+  sync=null;clearTimeout(syncTimer);syncBlocked=false;syncRetryAt=0;pendingChoice=null;syncAgain=false;
+  try{saveSyncKey();setSyncStatus('','Disconnected. The GitHub setup and local backups are retained.');}
+  catch(e){setSyncStatus('err',e.message);}
+  persistSums();updateLiveTiles();$('#sToken').value='';renderSyncUI();
+}
+$('#syncForm').addEventListener('submit',e=>{e.preventDefault();connectSync($('#sToken').value);});
+$('#useRemote').addEventListener('click',()=>{if(pendingChoice&&!syncBusy)syncNow('remote');});
+$('#useLocal').addEventListener('click',()=>{if(pendingChoice&&!syncBusy)syncNow('local');});
+$('#syncNowBtn').addEventListener('click',()=>{syncBlocked=false;syncNow();});
+$('#disconnectBtn').addEventListener('click',disconnectSync);
+$('#syncNoticeBtn').addEventListener('click',()=>{openSettings();$('#syncChoice').scrollIntoView({block:'nearest'});});
+$('#restoreSyncBackup').addEventListener('click',()=>{
+  if(!window.confirm('Restore the selected dashboard setup on this device? Your current setup will be backed up and sync will check for conflicts.'))return;
+  try{restoreSyncBackup($('#syncBackupList').value);}catch(e){setSyncStatus('err',e.message);}
 });
 
 /* ================= move sign-ins to another device ================= */
 // Builds one code that is encrypted with a passphrase (PBKDF2 + AES-GCM, in this browser). Nothing is uploaded.
-const OWN_KEYS = new Set(['myspace.v1', 'myspace.wx.v1', 'myspace.sum.v1']); // layout, weather and summaries are rebuilt by sync
+const OWN_KEYS = new Set(['myspace.v1', 'myspace.wx.v1', 'myspace.sum.v1', SYNC_META_KEY, SYNC_BACKUP_KEY]); // layout, weather and summaries are rebuilt by sync
 const LIKELY_SECRET = /token|secret|auth|key|pat|gist|api|login|session|credential/i;
 const MAX_ITEM = 20000;
 const toB64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
@@ -1311,6 +1615,7 @@ $('#xferCopy').addEventListener('click', async () => {
 });
 $('#xferImport').addEventListener('click', async () => {
   if (!(window.crypto && crypto.subtle)) { setMsg('#xferMsg', 'This browser cannot decrypt here. Open the dashboard over https and try again.', 'err'); return; }
+  if(connecting){setMsg('#xferMsg','Finish connecting GitHub before importing sign-ins.','err');return;}
   const code = $('#xferIn').value, pass = $('#xferPass2').value;
   if (!code.trim() || !pass) { setMsg('#xferMsg', 'Paste the code and enter its passphrase.', 'err'); return; }
   const btn = $('#xferImport'); btn.disabled = true; setMsg('#xferMsg', 'Unlocking…');
@@ -1322,7 +1627,7 @@ $('#xferImport').addEventListener('click', async () => {
     }
     if (!names.length) { setMsg('#xferMsg', 'The code was valid but held nothing this app can import.', 'err'); return; }
     if (names.includes(SYNCKEY)) {
-      try { const x = JSON.parse(localStorage.getItem(SYNCKEY)); if (x && x.token && x.gistId) { sync = x; syncBlocked = false; pendingChoice = null; renderSyncUI(); persistSums(); updateLiveTiles(); syncNow(); } } catch (e) {}
+      try { const x = cleanConnection(JSON.parse(localStorage.getItem(SYNCKEY))); if (x) { sync = x; syncBlocked = false; syncRetryAt = 0; pendingChoice = null; renderSyncUI(); persistSums(); updateLiveTiles(); syncNow(); } } catch (e) {}
     }
     $('#xferIn').value = ''; $('#xferPass2').value = '';
     setMsg('#xferMsg', 'Imported ' + names.length + ' item(s). ' + (names.includes(SYNCKEY) ? 'Sync is connecting. ' : '') + 'Open your apps again to pick up their sign-ins.', 'ok');
@@ -1445,6 +1750,17 @@ window.addEventListener('appinstalled', () => { $('#installRow').hidden = true; 
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); syncNow(); refreshSummaries(); loadWeather(); } });
 window.addEventListener('online', () => { loadWeather(true); syncNow(); refreshSummaries(); });
 window.addEventListener('offline', () => { loadWeather(); updateLiveTiles(); });
+window.addEventListener('storage', e => {
+  if(e.storageArea!==localStorage)return;
+  if(e.key===KEY)readSharedSetup();
+  if(e.key===SYNCKEY){
+    let next=null;try{next=cleanConnection(JSON.parse(e.newValue));}catch(err){}
+    if((!sync&&!next)||(sync&&next&&sync.gistId===next.gistId&&sync.token===next.token))return;
+    sync=next;pendingChoice=null;syncBlocked=false;syncRetryAt=0;clearTimeout(syncTimer);persistSums();updateLiveTiles();renderSyncUI();
+    if(sync)schedulePush();else setSyncStatus('','Disconnected in another tab.');
+  }
+  if(e.key===SYNC_BACKUP_KEY)renderSyncBackups();
+});
 
 hydrateIcons(); buildPickers(); applyLocation(); renderApps(); tick();
 setInterval(tick, 1000);
