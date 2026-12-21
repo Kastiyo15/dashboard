@@ -1,0 +1,85 @@
+/* ---------- buttons, dialogs, forms ---------- */
+.smallbtn{display:inline-flex;align-items:center;gap:7px;background:rgba(236,197,126,.08);border:1px solid var(--gold-line);border-radius:10px;padding:8px 13px;font-size:13.5px;color:var(--ink)}
+.smallbtn:hover{background:rgba(236,197,126,.17)}
+.smallbtn.icononly{padding:8px}
+.smallbtn svg{width:16px;height:16px}
+dialog{width:min(500px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:26px;background:#0b1d14;color:var(--ink);border:1px solid var(--gold-line);border-radius:20px}
+dialog::backdrop{background:rgba(2,9,5,.7)}
+dialog h2{font-family:var(--display);font-size:26px;font-weight:500;letter-spacing:-.4px;margin-bottom:4px}
+dialog .lead{font-size:13px;color:var(--sub);margin-bottom:16px}
+.field{display:block;margin:0 0 15px}
+.field>span,.fieldlabel{display:block;font-size:13px;color:var(--sub);margin-bottom:6px}
+input[type=text],input[type=url],input[type=search],input[type=password],textarea{width:100%;padding:11px 12px;background:var(--field);border:1px solid #2d4536;border-radius:10px;color:var(--ink)}
+input::placeholder,textarea::placeholder{color:#6b7e70}
+textarea{min-height:92px;resize:vertical;font:12px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace}
+.row{display:flex;gap:8px}
+.row>input{flex:1;min-width:0}
+.hint{display:block;margin-top:6px;font-size:12px;color:var(--sub);line-height:1.4}
+.picker{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:6px}
+.picker button{height:42px;display:grid;place-items:center;background:var(--field);border:1px solid #2d4536;border-radius:10px;color:var(--sub)}
+.picker button:hover{color:var(--ink)}
+.picker button[aria-pressed=true]{border-color:var(--gold);color:var(--gold);background:rgba(236,197,126,.1)}
+.picker svg{width:20px;height:20px}
+.swatches{display:flex;gap:10px;flex-wrap:wrap}
+.swatches button{width:34px;height:34px;border-radius:50%;border:2px solid transparent;display:grid;place-items:center;color:#10140c}
+.swatches button[aria-pressed=true]{border-color:var(--ink)}
+.swatches svg{width:16px;height:16px;stroke-width:2.4}
+.arts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.arts button{position:relative;height:58px;border-radius:10px;border:2px solid #2d4536;background:var(--field) center/cover no-repeat;font-size:12px;color:var(--ink);display:flex;align-items:flex-end;justify-content:center;padding:0 0 5px;text-shadow:0 1px 4px #000}
+.arts button[aria-pressed=true]{border-color:var(--gold)}
+.results{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.results button{text-align:left;padding:10px 12px;background:var(--field);border:1px solid #2d4536;border-radius:10px}
+.results button:hover{border-color:var(--gold)}
+.msg{font-size:13px;min-height:1.4em;margin-top:6px;color:var(--sub)}
+.msg.err{color:#f0a58f}
+.msg.ok{color:#9fd8b0}
+.actions{display:flex;justify-content:space-between;gap:10px;margin-top:20px;flex-wrap:wrap}
+.actions .right{display:flex;gap:8px;margin-left:auto}
+.primary{background:var(--gold);color:#1b1807;border:0;border-radius:10px;padding:10px 18px;font-weight:650}
+.primary:hover{filter:brightness(1.07)}
+.danger{background:none;border:1px solid #6a4a42;color:#f0a58f;border-radius:10px;padding:10px 14px}
+.danger.armed{background:#5a2f27;color:#fff}
+.steps{margin:0 0 12px;padding-left:20px;font-size:13px;color:var(--sub)}
+.steps li{margin-bottom:6px}
+.steps a{color:var(--gold)}
+.choice{background:var(--field);border:1px solid #2d4536;border-radius:12px;padding:12px;margin-top:10px;font-size:13px}
+.choice p{margin-bottom:10px;color:var(--sub)}
+.sync-notice{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border:1px solid var(--gold-line);border-radius:12px;margin-top:12px;color:#ecc57e;font-size:14px}
+.sync-notice .smallbtn{flex:none}
+#conflictList{margin:0 0 12px;padding-left:20px;color:var(--sub);font-size:13px;overflow-wrap:anywhere}
+#conflictList .conflict-values{display:block;color:var(--ink);font-size:12px;margin:2px 0 6px}
+#syncBackups{margin-top:12px}
+#syncBackups summary{cursor:pointer;color:var(--sub);font-size:13px}
+#syncBackupList{margin:8px 0}
+.choice .row{flex-wrap:wrap}
+.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
+[hidden]{display:none!important}
+
+/* ---------- transfer sign-ins ---------- */
+.xitem{display:flex;align-items:center;gap:10px;padding:7px 0;font-size:13px;border-bottom:1px solid var(--line)}
+.xitem:last-child{border-bottom:0}
+.xitem input{accent-color:var(--gold);width:17px;height:17px;flex:none}
+.xitem code{font:12px ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere}
+.xitem small{margin-left:auto;color:var(--sub);white-space:nowrap}
+#xferList{margin:4px 0 8px;max-height:210px;overflow:auto}
+
+/* ---------- in-dashboard app viewer ---------- */
+html.viewing,html.viewing body{overflow:hidden}
+.viewer{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;background:var(--bg)}
+.viewer-bar{display:flex;align-items:center;gap:10px;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 8px max(10px,env(safe-area-inset-left));background:#0b1d15;border-bottom:1px solid var(--gold-line)}
+.vbtn{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 12px 6px 8px;border:1px solid var(--gold-line);border-radius:11px;background:rgba(236,197,126,.08);color:var(--gold);font-size:15px;text-decoration:none}
+.vbtn:hover{background:rgba(236,197,126,.17)}
+.vbtn.sq{padding:6px 10px;color:var(--ink)}
+.vbtn svg{width:19px;height:19px}
+.vtitle{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:10px;font-family:var(--display);font-size:20px;white-space:nowrap}
+.vtitle svg{width:22px;height:22px;flex:none}
+.vtitle #vName{overflow:hidden;text-overflow:ellipsis}
+.vacts{display:flex;gap:8px}
+.viewer-body{position:relative;flex:1;min-height:0;background:var(--bg)}
+/* The frame stops short of the home bar and the notch sides, so an app never sits under them
+   (and never double-pads for them). The strip left behind matches the dashboard bar. */
+.viewer-body iframe{position:absolute;top:0;left:env(safe-area-inset-left);width:calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right));height:calc(100% - env(safe-area-inset-bottom));border:0;background:#fff}
+.vloading{position:absolute;inset:0;display:grid;place-items:center;background:var(--bg);color:var(--sub);font-size:15px;z-index:1}
+.vslow{position:absolute;z-index:2;left:12px;right:12px;bottom:max(14px,env(safe-area-inset-bottom));padding:12px 14px;border:1px solid var(--gold-line);border-radius:14px;background:rgba(8,22,14,.95);font-size:14px;line-height:1.4;box-shadow:0 8px 30px rgba(0,0,0,.45)}
+.vslow a{color:var(--gold)}
+select{width:100%;padding:11px 12px;background:var(--field);border:1px solid #2d4536;border-radius:10px;color:var(--ink)}

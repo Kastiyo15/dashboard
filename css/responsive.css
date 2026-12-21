@@ -1,0 +1,53 @@
+/* ---------- phone ---------- */
+@media (max-width:860px){
+  .shell{grid-template-columns:minmax(0,1fr)}
+  aside{display:none}
+  .hero{min-height:0;background-position:62% 30%}
+  .hero-inner{flex-direction:column;gap:0;padding:max(24px,env(safe-area-inset-top)) 22px 22px}
+  .glassbtn{top:max(14px,env(safe-area-inset-top));right:14px}
+  .hero h1{padding-right:50px}
+  .time{font-size:clamp(78px,23vw,104px);margin-top:12px}
+  .where{display:none}
+  .hero-wx{align-self:stretch;margin-top:18px;padding:14px 16px;border-left:0;border:1px solid var(--gold-line);border-radius:16px;background:rgba(8,22,14,.58);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);text-align:left;min-width:0}
+  .loc-btn{font-size:16px;padding:2px 0}
+  #wxNowBody{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:12px}
+  #wxNowBody .wx-msg{grid-column:1/-1}
+  .wx-row{justify-content:flex-start;margin-top:2px;gap:10px}
+  .wx-ico svg{width:44px;height:44px}
+  .temp{font-size:52px}
+  .cond{font-size:16px;margin:0;text-align:right}
+  .wx-extra,.wx-status{grid-column:1/-1;margin-top:6px}
+  .wrap{padding:0 16px max(28px,env(safe-area-inset-bottom))}
+  .forecast{padding:12px 2px}
+  .daybox{padding:2px 1px;gap:7px}
+  .dn{font-size:13px}
+  .dv{flex-direction:column;gap:6px}
+  .dv svg{width:24px;height:24px}
+  .tmp{font-size:14px;display:flex;flex-direction:column;align-items:center;gap:1px}
+  .tmp i{display:none}
+  .sectionhead{margin:26px 0 12px}
+  .textbtn{padding:8px 9px;font-size:15px}
+  .apps{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .tile{padding:18px 18px;min-height:132px}
+  .tile-icon svg{width:30px;height:30px}
+  .tile-head{gap:10px}
+  .tile h3{font-size:21px}
+  .live-value{font-size:clamp(42px,12vw,54px)}
+  .spark-wrap{height:84px;max-width:50%}
+  .live-stat{padding:0 18px}
+  .sync-notice{align-items:flex-start;flex-direction:column}
+  .footer{flex-direction:column;align-items:flex-start;gap:4px}
+  .vbtn.sq .vlabel{display:none}
+  .vtitle{font-size:18px}
+}
+@media (max-width:380px){
+  .sectionhead h2{font-size:28px;white-space:nowrap}
+  .textbtn{white-space:nowrap;padding:8px 6px;font-size:14px;gap:6px}
+  .live-value{font-size:42px;white-space:nowrap}
+  .live-label,.live-bar-label{font-size:15px}
+  .spark-wrap{min-width:84px}
+  .tile{padding:16px 15px}
+  .live-stat{padding:0 14px}
+}
+@media (max-width:340px){ .apps{grid-template-columns:minmax(0,1fr)} .tile-wrap.live{grid-column:span 1} .sectionhead{flex-wrap:wrap} }
+@media (prefers-reduced-motion:reduce){ .tile{transition:none} }

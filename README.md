@@ -3,7 +3,17 @@
 Personal dashboard (PWA): clock, 7-day weather and one-tap buttons for my apps.
 Static files only, hosted on GitHub Pages. Settings and buttons are saved in the browser on each device.
 
-Files: `index.html` (the whole app), `manifest.webmanifest`, `sw.js` (offline), `icons/`.
+Files: `index.html` (markup), `css/` (four stylesheets), `js/` (feature modules), `manifest.webmanifest`, `sw.js` (offline), `icons/` and `img/`.
+
+## Source structure (Batch 2)
+
+- `css/base.css`: variables, typography, shell and sidebar; `dashboard.css`: weather, tiles and live data; `components.css`: forms, dialogs and viewer; `responsive.css`: mobile overrides. Order matters.
+- `js/helpers.js`, `icons.js`, `widgets.js`: utilities, icons and reusable renderers.
+- `js/store.js`: configuration defaults, validation, migrations and all dashboard setup writes. `myspace.v1` stays the storage key. Existing unversioned setups are schema 0; the next ordinary edit persists schema 1. An unsupported schema blocks writes and sync instead of overwriting saved data. Setup exports and Gist JSON retain their existing v1 protocol.
+- `js/clock.js`, `weather.js`, `tiles.js`, `settings.js`, `summaries.js`, `sync.js`, `transfer.js`, `viewer.js`: feature-specific behaviour and private transient state.
+- `js/bootstrap.js`: event wiring and initial render/refresh. Classic scripts load in the explicit order in `index.html` so there is no build step, package installation or module server requirement. Only the cross-feature module API is shared; its temporary global registry is removed after startup.
+
+Upload the **complete** source folder together (including the new `css/` and `js/` directories). Do not replace just `index.html`. Serve on HTTPS or localhost to test the service worker; file URLs have no service worker. After updating, load online once to install the new offline shell before testing in airplane mode.
 
 ## Sync
 Settings -> Sync with GitHub. Paste a GitHub token with only the `gist` permission. Apps and name sync through a secret gist
@@ -46,5 +56,5 @@ The existing persistent GitHub connection format is unchanged for compatibility 
 
 ## Release notes and regression tests
 
-See [CHANGELOG.md](CHANGELOG.md) for Batch 1A, 1B and 1C changes and deployment checklists. Run the offline regression suites with Node.js:
+See [CHANGELOG.md](CHANGELOG.md) for Batch 1A, 1B, 1C and 2 changes and deployment checklists. Run the offline regression suites with Node.js:
 `node --test tests/*.test.cjs`.

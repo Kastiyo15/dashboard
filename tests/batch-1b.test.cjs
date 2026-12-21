@@ -1,17 +1,13 @@
-// Batch 1B: actual inline sync engine, simulated DOM, storage and GitHub API.
+// Batch 1B: actual modular sync engine, simulated DOM, storage and GitHub API.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const root = path.join(__dirname, '..');
-const inline = fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
-const exposed = inline.replace(/\}\)\(\);\s*$/, `
-  globalThis.apiTest = { planSync, mergeConfigs, parseRemote, recordFor, snapshot, syncNow, connectSync, disconnectSync,
-    readMeta, readBackups, backupConfigs, restoreSyncBackup, save, applyConfig, schedulePush,
-    get state(){return state;}, get choice(){return pendingChoice;}, get busy(){return syncBusy;}, get sync(){return sync;}, get status(){return syncStatus;}, get OWN_KEYS(){return OWN_KEYS;} };
-})();`);
-assert.notEqual(inline, exposed);
+const { loadDashboard } = require('./load-dashboard.cjs');
+const expose = `globalThis.apiTest = { planSync: __test.planSync, mergeConfigs: __test.mergeConfigs, parseRemote: __test.parseRemote, recordFor: __test.recordFor, snapshot: __test.snapshot, syncNow: __test.syncNow, connectSync: __test.connectSync, disconnectSync: __test.disconnectSync, readMeta: __test.readMeta, readBackups: __test.readBackups, backupConfigs: __test.backupConfigs, restoreSyncBackup: __test.restoreSyncBackup, save: __test.save, applyConfig: __test.applyConfig, schedulePush: __test.schedulePush,
+    get state(){return __test.state;}, get choice(){return __test.pendingChoice;}, get busy(){return __test.syncBusy;}, get sync(){return __test.sync;}, get status(){return __test.syncStatus;}, get OWN_KEYS(){return __test.OWN_KEYS;} };`;
 const HOUR = 3600000, NOW = Date.UTC(2026, 11, 21, 12);
 class FakeDate extends Date { constructor(...args) { super(...(args.length ? args : [NOW])); } static now(){ return NOW; } }
 class Elem {
@@ -52,7 +48,7 @@ function harness({data=sourceA,cached,online=true,fetcher,settings=config(data),
   const navigator={onLine:online}, window={addEventListener(){}};
   const document={querySelector:get,querySelectorAll:()=>[],createElement:tag=>new Elem(tag),addEventListener(){},documentElement:new Elem('html'),hidden:false};
   const sandbox={Date:FakeDate,Intl,URL,AbortController,console,document,window,navigator,localStorage,location:{protocol:'https:',origin:'https://example.test',hash:'',pathname:'/dashboard/',search:''},history:{},setTimeout:(fn,ms)=>ms===1500?0:setTimeout(fn,ms),clearTimeout,setInterval:()=>0,fetch:async(url,opts)=>url.includes('open-meteo')?json(weather):fetcher?fetcher(url,opts):json(summary('£720'))};
-  vm.createContext(sandbox); vm.runInContext(exposed,sandbox);
+  vm.createContext(sandbox); loadDashboard(sandbox, expose);
   return {a:sandbox.apiTest,get,values,navigator,settings,settle:()=>new Promise(resolve=>setImmediate(resolve))};
 }
 const plain=x=>JSON.parse(JSON.stringify(x));

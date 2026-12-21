@@ -1,8 +1,9 @@
 // MySpace service worker: keeps the app working offline.
 // Bump CACHE when deploying a new dashboard shell.
-const CACHE = 'myspace-v10';
+const CACHE = 'myspace-v11';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
-  './img/coast.webp', './img/contour.webp', './img/cinema.webp', './img/avatar.webp', './myspace-summary.js'];
+  './img/coast.webp', './img/contour.webp', './img/cinema.webp', './img/avatar.webp', './myspace-summary.js',
+  './css/base.css', './css/components.css', './css/dashboard.css', './css/responsive.css', './js/bootstrap.js', './js/clock.js', './js/helpers.js', './js/icons.js', './js/settings.js', './js/store.js', './js/summaries.js', './js/sync.js', './js/tiles.js', './js/transfer.js', './js/viewer.js', './js/weather.js', './js/widgets.js'];
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 const SHELL_PATHS = new Set(SHELL.map(path => new URL(path, self.registration.scope).pathname));
 

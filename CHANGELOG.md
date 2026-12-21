@@ -1,5 +1,18 @@
 # MySpace changelog
 
+## Batch 2 — Maintainability and regression coverage (21 December 2026)
+
+Baseline: myspace-dashboard-batch-1c.zip; offline cache myspace-v11.
+
+- Split the original inline code into four stylesheets and 13 dependency-free JavaScript modules without redesigning the dashboard. Image paths are relative to the new stylesheet locations.
+- Centralised setup validation, mutation, persistence and version migration in the store module; successful backup imports and sync updates commit a persisted replacement before updating memory.
+- Legacy local configuration migrates in memory, saving schemaVersion 1 on the next edit. Unsupported versions are retained and setup edits/sync blocked. Export, Gist, summary and credential formats are unchanged.
+- Shared widget renderers handle live summary content and loading, empty, warning, retry and detail presentation. Weather and settings messages use the shared status helpers.
+- Updated the service worker to precache every new stylesheet and script. The existing regression harness now executes the real HTML script sequence rather than the monolithic inline script.
+- 72/72 Node regression tests passed (66 prior tests plus six migration, status and shell checks). Verified stylesheet rules and HTML markup match the prior release aside from asset extraction. A real-browser smoke test could not run because the local Chromium executable is unavailable.
+
+Deployment checklist: upload the entire folder together; open online once and reload; check desktop/mobile and installed PWA appearance, add/edit/reorder/delete a test app, settings, weather, live tiles, GitHub sync and setup backups; switch offline and reload. No production deployment has been performed.
+
 ## Batch 1C — Backup, import and credential safeguards (21 December 2026)
 
 Baseline: myspace-dashboard-batch-1b.zip; service worker bumped to myspace-v10.

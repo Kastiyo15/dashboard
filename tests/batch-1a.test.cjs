@@ -6,13 +6,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const root = path.join(__dirname, '..');
-const inline = fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
-const exposed = inline.replace(/\}\)\(\);\s*$/, `
-  globalThis.apiTest = { cleanSummary, storeSum, cachedSum, summarySource, summaryPresentation, persistSums, invalidateSum,
-    renderApps, refreshSummaries, ingestGist, gistReadFailed, liveEl, validWeather, forecastDate, renderWeather, loadWeather, fetchJson,
-    get state() { return state; }, get sums() { return sums; }, setSync(v) { sync = v; }, syncNow, sumStatus };
-})();`);
-assert.notEqual(inline, exposed);
+const { loadDashboard } = require('./load-dashboard.cjs');
+const expose = `globalThis.apiTest = { cleanSummary: __test.cleanSummary, storeSum: __test.storeSum, cachedSum: __test.cachedSum, summarySource: __test.summarySource, summaryPresentation: __test.summaryPresentation, persistSums: __test.persistSums, invalidateSum: __test.invalidateSum, renderApps: __test.renderApps, refreshSummaries: __test.refreshSummaries, ingestGist: __test.ingestGist, gistReadFailed: __test.gistReadFailed, liveEl: __test.liveEl, validWeather: __test.validWeather, forecastDate: __test.forecastDate, renderWeather: __test.renderWeather, loadWeather: __test.loadWeather, fetchJson: __test.fetchJson,
+    get state() { return __test.state; }, get sums() { return __test.sums; }, setSync(v) { __test.sync = v; }, syncNow: __test.syncNow, sumStatus: __test.sumStatus };`;
 const HOUR = 3600000, NOW = Date.UTC(2026, 11, 21, 12);
 class FakeDate extends Date { constructor(...args) { super(...(args.length ? args : [NOW])); } static now(){ return NOW; } }
 class Elem {
@@ -48,8 +44,8 @@ function harness({data=sourceA,cached,online=true,fetcher,settings=config(data),
   const navigator={onLine:online}, window={addEventListener(){}};
   const document={querySelector:get,querySelectorAll:()=>[],createElement:tag=>new Elem(tag),addEventListener(){},documentElement:new Elem('html'),hidden:false};
   const sandbox={Date:FakeDate,Intl,URL,AbortController,console,document,window,navigator,localStorage,location:{protocol:'https:',origin:'https://example.test',hash:'',pathname:'/dashboard/',search:''},history:{},setTimeout,clearTimeout,setInterval:()=>0,fetch:async(url,opts)=>url.includes('open-meteo')?json(weather):fetcher?fetcher(url,opts):json(summary('£720'))};
-  vm.createContext(sandbox); vm.runInContext(exposed,sandbox);
-  return {a:sandbox.apiTest,get,values,navigator,settings,settle:()=>new Promise(resolve=>setImmediate(resolve))};
+  vm.createContext(sandbox); loadDashboard(sandbox, expose);
+  return {a:sandbox.apiTest,app:sandbox.__app,get,values,navigator,settings,settle:()=>new Promise(resolve=>setImmediate(resolve))};
 }
 const entry=(source,value,t=NOW-HOUR,updated=NOW-2*HOUR)=>({source,t,s:summary(value,updated)});
 const plain=x=>JSON.parse(JSON.stringify(x));
@@ -168,13 +164,13 @@ test('fetch timeout is bounded and HTTP status is preserved',async()=>{
 function worker(scope='https://example.test/dashboard/'){
   const handlers={},deleted=[],added=[],writes=[];
   const shellCache={addAll:async x=>added.push(...x),match:async()=>null,put:async(req,res)=>writes.push(req.url)};
-  const env={URL,Set,Promise,Response,self:{registration:{scope},location:{origin:'https://example.test'},addEventListener:(k,f)=>handlers[k]=f,skipWaiting:async()=>{},clients:{claim:async()=>{}}},caches:{keys:async()=>['myspace-v5','myspace-v7','myspace-v8','myspace-v9','myspace-v10','money-map-v4','stubs-v1','myspace-other'],delete:async k=>deleted.push(k),open:async()=>shellCache},fetch:async()=>({ok:true,clone(){return this;}})};
+  const env={URL,Set,Promise,Response,self:{registration:{scope},location:{origin:'https://example.test'},addEventListener:(k,f)=>handlers[k]=f,skipWaiting:async()=>{},clients:{claim:async()=>{}}},caches:{keys:async()=>['myspace-v5','myspace-v7','myspace-v8','myspace-v9','myspace-v10','myspace-v11','money-map-v4','stubs-v1','myspace-other'],delete:async k=>deleted.push(k),open:async()=>shellCache},fetch:async()=>({ok:true,clone(){return this;}})};
   vm.runInNewContext(fs.readFileSync(path.join(root,'sw.js'),'utf8'),env);
   return {handlers,deleted,added,writes,env,shellCache};
 }
 test('service worker only deletes old MySpace caches',async()=>{
   const w=worker(),pending=[];w.handlers.activate({waitUntil:p=>pending.push(p)});await Promise.all(pending);
-  assert.deepEqual(w.deleted.sort(),['myspace-v5','myspace-v7','myspace-v8','myspace-v9']);
+  assert.deepEqual(w.deleted.sort(),['myspace-v10','myspace-v5','myspace-v7','myspace-v8','myspace-v9']);
   w.handlers.install({waitUntil:p=>pending.push(p)});await Promise.all(pending);assert.ok(w.added.includes('./myspace-summary.js'));
   for(const asset of w.added)if(asset!=='./')assert.ok(fs.existsSync(path.join(root,asset)),asset);
 });
@@ -192,4 +188,60 @@ test('service worker serves cached shell when offline and tolerates cache write 
   w.handlers.fetch(e);assert.equal(await res[0],cached);await Promise.all(wait);
   w.shellCache.match=async()=>null;w.shellCache.put=async()=>{throw new Error('quota')};
   const network={ok:true,clone(){return this;}};w.env.fetch=async()=>network;w.handlers.fetch(e);assert.equal(await res[1],network);await Promise.all(wait);
+});
+
+// Batch 2: module integration, migration and reusable widget contracts.
+test('legacy local configuration migrates without a startup write; next edit records schema version', async () => {
+  const legacy=config(''); legacy.tiles[0].icon='wallet'; legacy.tiles[0].color='green';
+  const h=harness({settings:legacy,online:false}); await h.settle();
+  assert.deepEqual(JSON.parse(h.values.get('myspace.v1')),legacy);
+  assert.equal(h.app.store.state.tiles[0].art,'contour');
+  assert.equal(h.app.store.state.tiles[0].icon,'coins');
+  h.app.store.mutateState(s=>{s.name='Updated'});
+  const saved=JSON.parse(h.values.get('myspace.v1'));
+  assert.equal(saved.schemaVersion,1); assert.equal(saved.name,'Updated');
+  assert.deepEqual(saved.location,legacy.location);
+  const restarted=harness({settings:saved,online:false});await restarted.settle();
+  assert.deepEqual(plain(restarted.app.store.state),plain(h.app.store.state));
+});
+test('explicit v1 local setup retains tiles, names and device weather location; export remains v1',async()=>{
+  const settings={...config(''),schemaVersion:1}; const h=harness({settings,online:false});await h.settle();
+  assert.equal(h.app.store.state.name,settings.name);
+  assert.deepEqual(plain(h.app.store.state.location),settings.location);
+  const exported=JSON.parse(h.app.settings.exportText());
+  assert.equal(exported.v,1);assert.equal(exported.app,'myspace');assert.ok(!('schemaVersion' in exported));
+  assert.deepEqual(JSON.parse(h.values.get('myspace.v1')),settings);
+});
+test('unsupported local schema is retained byte-for-byte and blocks edits, replacement and sync',async()=>{
+  const settings={...config(''),schemaVersion:99,unknown:'retain me'};let requests=0;
+  const h=harness({settings,sync:{token:'test-only-token',gistId:'G',lastSync:0},fetcher:async()=>{requests++;throw Error('unexpected network')}});
+  await h.settle();const before=h.values.get('myspace.v1');
+  assert.equal(h.app.store.storageOk,false);assert.match(h.get('#footerNote').textContent,/unsupported version/);
+  assert.equal(h.app.store.mutateState(s=>{s.name='Bad edit'}),false);
+  assert.throws(()=>h.app.store.commitState({...h.app.store.state,name:'Bad replacement'}),/unsupported version/);
+  await h.a.syncNow();assert.equal(requests,0);assert.equal(h.values.get('myspace.v1'),before);
+});
+test('newer schema arriving in another tab cannot be overwritten by a local edit',async()=>{
+  const h=harness({settings:config(''),online:false});await h.settle();
+  const other=JSON.stringify({...config(''),schemaVersion:2,unknown:'new field'});h.values.set('myspace.v1',other);
+  assert.equal(h.app.store.mutateState(s=>{s.name='Bad edit'}),false);
+  assert.equal(h.values.get('myspace.v1'),other);assert.match(h.get('#footerNote').textContent,/unsupported version/);
+});
+test('shared widget status preserves its classes, detail and retry behaviour',async()=>{
+  const h=harness({online:false});await h.settle();let attempts=0;
+  const node=h.app.widgets.statusElement('wx-msg',{kind:'warn',text:'Offline',detail:'Cached reading',retry:()=>attempts++});
+  assert.equal(node.className,'wx-msg warn');assert.match(node.textContent,/OfflineCached readingTry again/);
+  assert.equal(node.attrs.role,'status');node.querySelector('button').events.click();assert.equal(attempts,1);
+  const quiet=h.app.widgets.statusElement('wx-msg',{text:'Loading',announce:false});assert.equal(quiet.attrs.role,undefined);
+});
+test('all external dashboard scripts and styles are included in the offline shell',async()=>{
+  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+  const assets=[...html.matchAll(/<(?:script src|link rel="stylesheet" href)="([^"]+)"/g)].map(x=>x[1]).filter(x=>/^(?:js|css)\//.test(x));
+  assert.ok(assets.length>=12);assert.equal(new Set(assets).size,assets.length);
+  const w=worker(),pending=[];w.handlers.install({waitUntil:p=>pending.push(p)});await Promise.all(pending);
+  for(const asset of assets){assert.ok(w.added.includes('./'+asset),asset);assert.ok(fs.existsSync(path.join(root,asset)),asset);}
+  for(const asset of assets.filter(x=>x.startsWith('css/'))){
+    const css=fs.readFileSync(path.join(root,asset),'utf8');
+    for(const [,url] of css.matchAll(/url\(([^)]+)\)/g)) assert.ok(fs.existsSync(path.resolve(root,path.dirname(asset),url)),url);
+  }
 });

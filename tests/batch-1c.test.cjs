@@ -6,13 +6,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { webcrypto } = require('node:crypto');
 const root = path.join(__dirname, '..');
-const inline = fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
-const exposed = inline.replace(/\}\)\(\);\s*$/, `
-  globalThis.apiTest = { parseSetup, previewSetup, applyReviewedSetup, readSetupRecovery, saveSetupRecovery, resetSetupPreview,
-    approvedCredential, filterTransferItems, transferCandidates, sealItems, openCode, transferReview, commitTransfer, deriveKey, toB64,
-    exportText, save, get state(){return state;}, get sync(){return sync;}, get pendingSetup(){return pendingSetup;}, get OWN_KEYS(){return OWN_KEYS;} };
-})();`);
-assert.notEqual(inline, exposed);
+const { loadDashboard } = require('./load-dashboard.cjs');
+const expose = `globalThis.apiTest = { parseSetup: __test.parseSetup, previewSetup: __test.previewSetup, applyReviewedSetup: __test.applyReviewedSetup, readSetupRecovery: __test.readSetupRecovery, saveSetupRecovery: __test.saveSetupRecovery, resetSetupPreview: __test.resetSetupPreview, approvedCredential: __test.approvedCredential, filterTransferItems: __test.filterTransferItems, transferCandidates: __test.transferCandidates, sealItems: __test.sealItems, openCode: __test.openCode, transferReview: __test.transferReview, commitTransfer: __test.commitTransfer, deriveKey: __test.deriveKey, toB64: __test.toB64, exportText: __test.exportText, save: __test.save, get state(){return __test.state;}, get sync(){return __test.sync;}, get pendingSetup(){return __test.pendingSetup;}, get OWN_KEYS(){return __test.OWN_KEYS;} };`;
 const HOUR = 3600000, NOW = Date.UTC(2026, 11, 21, 12);
 class FakeDate extends Date { constructor(...args) { super(...(args.length ? args : [NOW])); } static now(){ return NOW; } }
 class Elem {
@@ -54,7 +49,7 @@ function harness({data=sourceA,cached,online=true,fetcher,settings=config(data),
   const navigator={onLine:online}, window={crypto:webcrypto,addEventListener(){}};
   const document={querySelector:get,querySelectorAll:()=>[],createElement:tag=>new Elem(tag),addEventListener(){},documentElement:new Elem('html'),hidden:false};
   const sandbox={Date:FakeDate,Intl,URL,AbortController,crypto:webcrypto,TextEncoder,TextDecoder,btoa,atob,console,document,window,navigator,localStorage,location:{protocol:'https:',origin:'https://example.test',hash:'',pathname:'/dashboard/',search:''},history:{},setTimeout:(fn,ms)=>ms===1500?0:setTimeout(fn,ms),clearTimeout,setInterval:()=>0,fetch:async(url,opts)=>url.includes('open-meteo')?json(weather):fetcher?fetcher(url,opts):json(summary('£720'))};
-  vm.createContext(sandbox); vm.runInContext(exposed,sandbox);
+  vm.createContext(sandbox); loadDashboard(sandbox, expose);
   return {a:sandbox.apiTest,get,values,reads,navigator,settings,settle:()=>new Promise(resolve=>setImmediate(resolve))};
 }
 const plain=x=>JSON.parse(JSON.stringify(x));
