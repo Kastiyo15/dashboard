@@ -146,6 +146,7 @@
   </div>
   </div>
   <div class="set-panel" role="tabpanel" id="panelSync" aria-labelledby="tabSync" tabindex="0" hidden>
+  <div class="field"><button class="smallbtn" type="button" id="recoveryOverviewLink">View app backup &amp; sync overview</button></div>
   <div class="field" id="syncField">
     <span class="fieldlabel">Sync with GitHub</span>
     <div id="syncOff">
@@ -177,8 +178,15 @@
   </div>
   </div>
   <div class="set-panel" role="tabpanel" id="panelBackup" aria-labelledby="tabBackup" tabindex="0" hidden>
+  <div class="field" id="recoveryOverview">
+    <span class="fieldlabel">App backup &amp; sync overview</span>
+    <p class="hint">Status shared by registered apps on this device only. A status is a report, not a live GitHub check. Export and restore files inside each app; no private data or sign-ins are collected here.</p>
+    <div id="recoveryOverviewList"></div>
+    <button class="smallbtn" id="recoveryRefresh" type="button">Refresh reports</button>
+  </div>
   <div class="field" id="xferField">
     <span class="fieldlabel">Move sign-ins to another device</span>
+    <p class="hint">Use separate, least-privilege GitHub tokens for each app, set an expiry, and rotate or revoke old tokens in GitHub. The status overview never reads tokens. Transfer remains optional and encrypted with your own passphrase.</p>
     <p class="lead" style="margin-bottom:10px">Every installed app (home-screen app, desktop app, another browser) keeps its own storage, so a new one starts signed out. Make an encrypted code here and paste it there. Only MySpace, Finance Tracker and TV &amp; Film connection records are supported. App data and saved finance decryption passphrases are not transferred.</p>
     <div class="row" style="flex-wrap:wrap"><button class="smallbtn" type="button" id="xferMake">Create a transfer code</button><button class="smallbtn" type="button" id="xferUse">I have a code</button></div>
     <div class="choice" id="xferMakePanel" hidden>
@@ -243,6 +251,8 @@
 <script src="js/sync.js"></script>
 <script src="js/transfer.js"></script>
 <script src="js/viewer.js"></script>
+<script src="js/recovery-contract.js"></script>
+<script src="js/recovery-overview.js"></script>
 <script src="js/bootstrap.js"></script>
 </body>
 </html>

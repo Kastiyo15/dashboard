@@ -13,6 +13,7 @@ function openSettings(tab) {
   app.helpers.$('#dataMsg').textContent = ''; app.helpers.$('#dataMsg').className = 'msg';
   app.helpers.$('#sData').value = exportText(); app.helpers.$('#sLoc').textContent = app.store.state.location.name;
   app.helpers.$('#sToken').value = ''; app.sync.renderSyncUI();
+  app.recoveryOverview?.render();
   if (!setDlg.open) setDlg.showModal();
 }
 // Settings sections (tabs). Panels stay in the document so every control keeps its id.
@@ -21,6 +22,7 @@ function showTab(name, focus) {
   if (!TAB_NAMES.includes(name)) name = 'general';
   document.querySelectorAll('.set-tab').forEach(t => { const on = t.dataset.tab === name; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; if (on && focus) t.focus(); });
   document.querySelectorAll('.set-panel').forEach(p => { p.hidden = p.id !== 'panel' + name[0].toUpperCase() + name.slice(1); });
+  if(name==='backup')app.recoveryOverview?.render();
 }
 document.querySelectorAll('.set-tab').forEach(t => {
   t.addEventListener('click', () => showTab(t.dataset.tab));
@@ -137,7 +139,7 @@ function applyReviewedSetup(restoreLocation=false){
 function downloadSetup(text){
   const url=URL.createObjectURL(new Blob([text],{type:'application/json'})),a=document.createElement('a');
   a.href=url;a.download='myspace-setup-'+new Date().toISOString().slice(0,10)+'.json';
-  document.body.append(a);try{a.click();}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+  document.body.append(a);try{a.click();app.recoveryOverview?.noteExport();}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
 }
 function reportSetupError(e){setMsg('#dataMsg',e.message||'Could not process the setup. No import applied.','err');}
 app.helpers.$('#copyData').addEventListener('click',async()=>{

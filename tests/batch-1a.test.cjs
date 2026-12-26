@@ -164,13 +164,13 @@ test('fetch timeout is bounded and HTTP status is preserved',async()=>{
 function worker(scope='https://example.test/dashboard/'){
   const handlers={},deleted=[],added=[],writes=[];
   const shellCache={addAll:async x=>{assert.ok(x.every(r=>r.cache==='reload'));added.push(...x.map(r=>r.url));},match:async()=>null,put:async(req,res)=>writes.push(req.url)};
-  const env={URL,Set,Promise,Response,Request:class{constructor(url,options){this.url=url;this.cache=options.cache;}},self:{registration:{scope},location:{origin:'https://example.test'},addEventListener:(k,f)=>handlers[k]=f,skipWaiting:async()=>{},clients:{claim:async()=>{}}},caches:{keys:async()=>['myspace-v5','myspace-v7','myspace-v8','myspace-v9','myspace-v10','myspace-v11','myspace-v12','myspace-v13','money-map-v4','stubs-v1','myspace-other'],delete:async k=>deleted.push(k),open:async()=>shellCache},fetch:async()=>({ok:true,clone(){return this;}})};
+  const env={URL,Set,Promise,Response,Request:class{constructor(url,options){this.url=url;this.cache=options.cache;}},self:{registration:{scope},location:{origin:'https://example.test'},addEventListener:(k,f)=>handlers[k]=f,skipWaiting:async()=>{},clients:{claim:async()=>{}}},caches:{keys:async()=>['myspace-v5','myspace-v7','myspace-v8','myspace-v9','myspace-v10','myspace-v11','myspace-v12','myspace-v13','myspace-v14','money-map-v4','stubs-v1','myspace-other'],delete:async k=>deleted.push(k),open:async()=>shellCache},fetch:async()=>({ok:true,clone(){return this;}})};
   vm.runInNewContext(fs.readFileSync(path.join(root,'sw.js'),'utf8'),env);
   return {handlers,deleted,added,writes,env,shellCache};
 }
 test('service worker only deletes old MySpace caches',async()=>{
   const w=worker(),pending=[];w.handlers.activate({waitUntil:p=>pending.push(p)});await Promise.all(pending);
-  assert.deepEqual(w.deleted.sort(),['myspace-v10','myspace-v11','myspace-v12','myspace-v5','myspace-v7','myspace-v8','myspace-v9']);
+  assert.deepEqual(w.deleted.sort(),['myspace-v10','myspace-v11','myspace-v12','myspace-v13','myspace-v5','myspace-v7','myspace-v8','myspace-v9']);
   w.handlers.install({waitUntil:p=>pending.push(p)});await Promise.all(pending);assert.ok(w.added.includes('./myspace-summary.js'));
   for(const asset of w.added)if(asset!=='./')assert.ok(fs.existsSync(path.join(root,asset)),asset);
 });

@@ -156,3 +156,7 @@ Next release: Batch 1B — GitHub sync and conflict resolution.
 - New v13 complete-release offline shell; no background writes mixing shell versions; existing legacy summary files still uncached.
 - Added 8 INF-3 regression tests and updated service-worker tests for the new release policy. 94 tests passed in simulated browser environment; actual browser and live app verification deferred.
 - Existing application source repositories and all saved data remain unchanged until this patch is manually deployed; no Stubs/Money Map modifications. No actual widget data appears until INF-4 producers are implemented and explicitly enabled.
+
+## INF-7 — Recovery overview
+- Opt-in device-local metadata for registered apps; native per-app backup and sync entry points.
+- Existing setup recovery and encrypted sign-in transfers retained.

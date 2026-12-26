@@ -122,3 +122,9 @@ select{width:100%;padding:11px 12px;background:var(--field);border:1px solid #2d
 #registrySettings .field,#fLocalRow .field{margin:10px 0}
 #regPreview{overflow-wrap:anywhere}
 #regConfirm[hidden],#fLocalRow[hidden],#fPrivateRow[hidden]{display:none!important}
+
+/* INF-7 recovery overview */
+.recovery-row { align-items:flex-start; }
+.recovery-row > div { min-width:0; }
+.recovery-row small { display:block; margin-top:4px; overflow-wrap:anywhere; }
+.recovery-row a { flex:none; text-decoration:none; }

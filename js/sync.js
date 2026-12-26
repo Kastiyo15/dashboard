@@ -198,7 +198,7 @@ async function gh(method, path, body, token) {
   }, 20000);
 }
 function setSyncStatus(kind,text) {
-  syncStatus={kind,text}; const m=app.helpers.$('#syncMsg'); m.textContent=text; m.className='msg'+(kind?' '+kind:''); app.weather.updateFooter();
+  syncStatus={kind,text}; const m=app.helpers.$('#syncMsg'); m.textContent=text; m.className='msg'+(kind?' '+kind:''); app.weather.updateFooter(); if(app.settings.setDlg.open)app.recoveryOverview?.render();
 }
 function explainSyncError(e) {
   if (e.safeSync) return ['err',e.message];
