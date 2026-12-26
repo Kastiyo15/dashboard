@@ -61,3 +61,25 @@ The existing persistent GitHub connection format is unchanged for compatibility 
 
 See [CHANGELOG.md](CHANGELOG.md) for Batch 1A, 1B, 1C, 2 and 3 changes and deployment checklists. Run the offline regression suites with Node.js:
 `node --test tests/*.test.cjs`.
+
+## INF-3: registered apps, local widgets and verified viewer
+
+This release uses the pinned Dashboard Core 1.0.0 contract helpers. Existing manual tiles, sync, backups, setup schema and the legacy Gist/URL live-data sources are unchanged. No core repository URL or runtime network dependency is required. The new registry and widget consent are device-local keys `myspace.app.dashboard.registry.v1` and `myspace.app.dashboard.widgets.v1`, not included in setup exports, Gist sync or sign-in transfer. Existing film/finance tile IDs remain untouched; registration matches exact app URL, not tile name or ID.
+
+### Register an app
+1. The app must actually deploy a valid INF-1 `app.json` under its repo folder. Existing Stubs and Money Map do not publish these yet; INF-4 will add them. Do not claim capabilities that are not implemented.
+2. In Settings → General → Registered apps enter the app's stable ID (e.g. stubs) and its canonical same-origin repo folder URL; click Check manifest, review and Register app. HTTPS or localhost only; no redirects, credentials in URLs, different origins or overlapping registered folders. The manifest is bounded, schema-validated and its ID must match the selected ID.
+3. Add/edit an app tile and choose the registered app to fill its address, or use its existing exact folder/index URL. Existing labels, icons, backgrounds, sizes and order remain unchanged. Manual links still work when no manifest exists. Registration removal does not delete any tile or data. To update a manifest, check and register the same app ID/folder again.
+
+### Local widgets
+After an app supports localWidgets and declares IDs, edit its tile and choose an On-device widget. Private display requires the explicit checkbox, initially off. Local widget selection overrides legacy live data on this device; turning it Off returns to the existing legacy source. If missing, malformed, newer unsupported, stale, deleted or privacy-disallowed, the viewer renders an appropriate status rather than fictional data. Legacy summary caching is not used for local snapshots. MySpace reads only the per-widget v1 public contract, never sibling private app stores; no new Gist publication. Same-origin apps are trusted, not isolated. INF-4 adds opt-in producers, and sensitive financial balances/notes must not be published. On-device layout preferences and registry do not sync between devices.
+
+### Embedded apps
+For a trusted registered app declaring viewerProtocol, the hub opens an iframe and sends `myspace:init` to its exact same origin with a fresh sessionId after each load; child validates origin and parent source then replies `myspace:ready`. Only the active frame/session can send close and declared widget-changed hints. The hub re-reads its local validated snapshot after a hint. The app should set html.myspace-embedded and manage its own safe area after verified init. Older/manual apps retain the CSS safe-area fallback and active-frame-only legacy `myspace:close`. If a declared handshake never responds, launch remains usable with a bounded retry and legacy safe-area fallback. Declared embedded=false opens a new tab. Route navigation is optional and not exposed here.
+
+### Deployment and testing
+Upload all files in the INF-3 changes-only ZIP together with existing files, preserving paths. Existing app files and data repositories are not part of this patch. The new service worker is v13; it caches a complete shell using reload requests and does not overwrite cached shell files with a newer version. Go online, reload, allow the new worker to install, then reload once more. Do not clear all site data. A rollback must be a coherent release with a fresh service worker version; retain your current old archive for recovery.
+
+Run `node tools/build-core-adapter.cjs --check` and `node --test tests/*.test.cjs`. The generated adapter is a classic-script wrapper around the pinned source modules, so no bundler or new build step is required at deployment. Tests use synthetic browser doubles, not live account data. Real mobile Safari/Chrome iframe, keyboard, PWA and cross-tab tests remain to be performed on a preview/deployment with synthetic app data.
+
+Before deploying: export setup backup, verify manual existing tiles and sync; register a test app only once INF-4 is ready; verify private consent default off; test widget updates/deletion and back/reload/new-tab launch; test offline dashboard after one online installation. If a manifest is not available, leave your existing app as a manual tile until INF-4.

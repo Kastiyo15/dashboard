@@ -33,11 +33,11 @@ function harness({expose,data=sourceA,cached,online=true,fetcher,settings=config
   if(sync) values.set('myspace.sync.v1',JSON.stringify(sync));
   if(weatherCache)values.set('myspace.wx.v1',JSON.stringify(weatherCache));
   const localStorage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,String(v)),removeItem:k=>values.delete(k)};
-  const navigator={onLine:online}, window={addEventListener(){}};
+  const navigator={onLine:online}, windowEvents={},window={addEventListener(k,f){windowEvents[k]=f;}};
   const document={querySelector:get,querySelectorAll:()=>[],createElement:tag=>new Elem(tag),addEventListener(){},documentElement:new Elem('html'),hidden:false};
-  const sandbox={Date:FakeDate,Intl,URL,AbortController,console,document,window,navigator,localStorage,location:{protocol:'https:',origin:'https://example.test',hash:'',pathname:'/dashboard/',search:''},history:{},setTimeout,clearTimeout,setInterval:()=>0,fetch:async(url,opts)=>url.includes('open-meteo')?json(weather):fetcher?fetcher(url,opts):json(summary('£720'))};
+  const sandbox={Date:FakeDate,Intl,URL,TextEncoder,TextDecoder,crypto:globalThis.crypto,AbortController,console,document,window,navigator,localStorage,location:{protocol:'https:',origin:'https://example.test',hash:'',pathname:'/dashboard/',search:''},history:{},setTimeout,clearTimeout,setInterval:()=>0,fetch:async(url,opts)=>url.includes('open-meteo')?json(weather):fetcher?fetcher(url,opts):json(summary('£720'))};
   vm.createContext(sandbox); loadDashboard(sandbox, expose);
-  return {a:sandbox.apiTest,app:sandbox.__app,get,values,navigator,settings,settle:()=>new Promise(resolve=>setImmediate(resolve))};
+  return {a:sandbox.apiTest,app:sandbox.__app,sandbox,windowEvents,get,values,navigator,settings,settle:()=>new Promise(resolve=>setImmediate(resolve))};
 }
 
 module.exports={harness,NOW,config,json,plain:x=>JSON.parse(JSON.stringify(x))};

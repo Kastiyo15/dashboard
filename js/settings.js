@@ -7,6 +7,7 @@ function exportText() { return JSON.stringify({ app: 'myspace', v: app.store.WIR
 function openSettings(tab) {
   showTab(typeof tab === 'string' ? tab : 'general');
   app.transfer.resetTransfer(); resetSetupPreview(); renderSetupRecovery();
+  app.registry.resetPreview(); app.registry.render(); app.helpers.$('#regMsg').textContent='';
   app.helpers.$('#sName').value = app.store.state.name; app.helpers.$('#sSearch').value = ''; app.helpers.$('#sResults').replaceChildren();
   app.helpers.$('#locMsg').textContent = ''; app.helpers.$('#locMsg').className = 'msg';
   app.helpers.$('#dataMsg').textContent = ''; app.helpers.$('#dataMsg').className = 'msg';
@@ -168,7 +169,7 @@ app.helpers.$('#downloadSetupCopy').addEventListener('click',()=>{
 });
 
 app.helpers.$('#setDone').addEventListener('click', () => setDlg.close());
-setDlg.addEventListener('close',()=>{setupFileRequest++;resetSetupPreview();app.transfer.resetTransfer();app.helpers.$('#sToken').value='';});
+setDlg.addEventListener('close',()=>{app.registry.resetPreview();setupFileRequest++;resetSetupPreview();app.transfer.resetTransfer();app.helpers.$('#sToken').value='';});
 
 // Module API: shared functions and state only.
 app.settings = {

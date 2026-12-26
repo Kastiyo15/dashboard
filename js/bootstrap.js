@@ -29,6 +29,8 @@ window.addEventListener('online', () => { app.weather.loadWeather(true); app.syn
 window.addEventListener('offline', () => { app.weather.loadWeather(); app.summaries.updateLiveTiles(); });
 window.addEventListener('storage', e => {
   if(e.storageArea!==localStorage)return;
+  if(e.key===app.registry.KEY||e.key===app.registry.WIDGET_KEY||e.key===null){app.registry.render();app.registry.refresh();}
+  if(app.registry.isWidgetStorageKey(e.key))app.summaries.updateLiveTiles();
   if(e.key===app.helpers.KEY){app.sync.readSharedSetup();app.weather.updateFooter();}
   if(e.key===app.sync.SYNCKEY){
     let next=null;try{next=app.sync.cleanConnection(JSON.parse(e.newValue));}catch(err){}

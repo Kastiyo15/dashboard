@@ -115,3 +115,10 @@ select{width:100%;padding:11px 12px;background:var(--field);border:1px solid #2d
 .tile-preview[data-size=m] .spark-wrap,.tile-preview[data-size=m] .live-stats,.tile-preview[data-size=m] .live-recent,.tile-preview[data-size=m] .live-note{display:none}
 .tile-preview[data-size=m] .live-value{font-size:clamp(38px,4vw,50px)}
 @media (max-width:560px){ .preview-box{position:static;margin:0 0 14px} .tile-preview[data-size=s],.tile-preview[data-size=m]{max-width:none} }
+
+/* INF-3 device-local registry controls */
+.registry-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}
+.registry-row>div{min-width:0;overflow-wrap:anywhere}.registry-row strong,.registry-row small{display:block}
+#registrySettings .field,#fLocalRow .field{margin:10px 0}
+#regPreview{overflow-wrap:anywhere}
+#regConfirm[hidden],#fLocalRow[hidden],#fPrivateRow[hidden]{display:none!important}

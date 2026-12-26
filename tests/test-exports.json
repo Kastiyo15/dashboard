@@ -242,5 +242,31 @@
       "snapshot",
       false
     ]
+  ],
+  "viewer": [
+    [
+      "beginHandshake",
+      false
+    ],
+    [
+      "onViewerMessage",
+      false
+    ],
+    [
+      "viewerFrame",
+      true
+    ],
+    [
+      "viewerTile",
+      true
+    ],
+    [
+      "session",
+      true
+    ],
+    [
+      "cancelHandshake",
+      false
+    ]
   ]
 }

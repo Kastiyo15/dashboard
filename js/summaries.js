@@ -75,7 +75,15 @@ function storeSum(t, source, raw) {
   setSumStatus(t.id, source, 'ok', 'Data checked');
   return changed;
 }
+function localPresentation(result){
+  if(!result.ok){
+    const messages={'private-disabled':'Private widget hidden','missing':'Waiting for app to publish','invalid':'Invalid local widget','storage-unavailable':'Local storage unavailable','disabled':'Local widget disabled','older-or-conflict':'Older or conflicting local data'};
+    return {kind:'warn',text:messages[result.reason]||'Local widget unavailable',detail:'On this device'};
+  }
+  return {kind:result.stale?'warn':'ok',text:result.stale?'Local data · Stale':'Local data · On this device',detail:'Published '+app.helpers.stamp(Date.parse(result.value.updatedAt))};
+}
 function summaryPresentation(t, now = Date.now()) {
+  const local=app.registry.localSnapshot(t,now);if(local)return localPresentation(local);
   const source = summarySource(t), e = cachedSum(t);
   const status = source && sumStatus[t.id] && sumStatus[t.id].source === source ? sumStatus[t.id] : null;
   let kind = '', text = '', detail = '';
@@ -97,13 +105,13 @@ function updateLiveTiles(id) {
   app.tiles.appsEl.querySelectorAll('.tile-wrap').forEach(wrap => {
     if (id != null && wrap.dataset.tileId !== id) return;
     const t = byId.get(wrap.dataset.tileId), old = wrap.querySelector('.tile-live');
-    if (t && t.data && old) old.replaceWith(liveEl(t));
+    if (t && old) {const live=liveEl(t);if(live)old.replaceWith(live);}
   });
 }
 async function refreshSummaries() {
   persistSums(); updateLiveTiles(); // re-evaluate cached freshness even without a public feed
   if (navigator.onLine === false) return;
-  await Promise.all(app.store.state.tiles.filter(t => t.data && !t.data.startsWith('gist:')).map(async t => {
+  await Promise.all(app.store.state.tiles.filter(t => t.data && !t.data.startsWith('gist:') && !app.registry.selection(t)).map(async t => {
     const id = t.id, source = summarySource(t);
     // Supersede a slow earlier response, but never let it write into a changed tile.
     const req = { source }; sumRequests.set(id, req);
@@ -139,6 +147,8 @@ function gistReadFailed(gistId) {
 }
 // Bind summary data and connection state to the reusable renderer.
 function liveEl(t) {
+  const local=app.registry.localSnapshot(t);
+  if(local)return app.widgets.renderSummary(local.ok?local.value.content:{},localPresentation(local));
   if (!t.data) return null;
   const cached = cachedSum(t);
   return app.widgets.renderSummary(cached ? cached.s : {}, summaryPresentation(t));

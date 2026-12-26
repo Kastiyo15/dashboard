@@ -74,12 +74,18 @@
 <dialog id="tileDialog" aria-labelledby="tileTitle">
   <form id="tileForm" novalidate>
     <h2 id="tileTitle">Add app</h2>
-    <p class="lead">Each app is a button on your dashboard that opens its web address.</p>
+    <p class="lead">Choose a registered app or enter its web address.</p>
     <div class="preview-box"><span class="fieldlabel">Preview</span><div class="tile-preview" id="tilePreview" aria-hidden="true"></div></div>
+    <label class="field"><span>Registered app (optional)</span><select id="fRegistered"><option value="">Manual link</option></select><small class="hint">Choose an app from Settings → General to fill its address. Typed addresses also match registered apps. Existing tile styling stays yours.</small></label>
     <label class="field"><span>Name</span><input type="text" id="fName" maxlength="40" placeholder="e.g. Finance tracker" autocomplete="off"></label>
     <label class="field"><span>Short description (optional)</span><input type="text" id="fSub" maxlength="60" placeholder="e.g. Monthly overview" autocomplete="off"></label>
     <label class="field"><span>Web address</span><input type="url" id="fUrl" maxlength="500" placeholder="https://yourname.github.io/finance" autocomplete="off" inputmode="url"></label>
     <label class="field"><span>Live data (optional)</span><input type="text" id="fData" maxlength="500" placeholder="gist:summary-finance.json" autocomplete="off" spellcheck="false" inputmode="url"><small class="hint">Shows numbers from the app on this tile. Use a file in your sync gist, like gist:summary-finance.json, or a web address that returns a summary file.</small><small class="hint" id="fDataHint"></small></label>
+    <div class="field" id="fLocalRow" hidden>
+      <label class="field"><span>On-device widget (optional)</span><select id="fWidget"><option value="">Off (use normal live data)</option></select></label>
+      <label class="opt" id="fPrivateRow"><input type="checkbox" id="fPrivate"><span>Allow private widget data on this tile<small>Only on this device. Other trusted apps on this origin can access shared browser storage.</small></span></label>
+      <small class="hint">Local widgets override the normal live data on this device only. If the app hasn't published yet, the tile will say so.</small>
+    </div>
     <label class="field"><span>Open this app</span><select id="fOpen"><option value="">Automatic (inside the dashboard if it is on the same address)</option><option value="inside">Inside the dashboard</option><option value="tab">In a new browser tab</option></select><small class="hint">Inside works for your own apps on the same github.io address. Other websites usually refuse to be shown inside another page.</small></label>
     <div class="field"><span class="fieldlabel">Icon</span><div class="picker" id="fIcons"></div></div>
     <div class="field"><span class="fieldlabel">Colour</span><div class="swatches" id="fColors"></div></div>
@@ -115,6 +121,15 @@
     <div class="row" style="margin-top:10px"><button class="smallbtn" type="button" id="sResetLayout"><span data-icon="reload"></span><span id="sResetLayoutLabel">Reset layout</span></button></div>
     <p class="hint">Reset layout sets every tile size back to Auto and turns off compact display and the collapsed sidebar. Your apps and their order are kept, and a recovery copy is saved first.</p>
     <div class="msg" id="layoutMsg" role="status"></div>
+  </div>
+  <div class="field" id="registrySettings">
+    <span class="fieldlabel">Registered apps</span>
+    <p class="hint">Register trusted apps on the same GitHub Pages address using their app.json. Manual tiles and sync settings are unchanged.</p>
+    <div id="regList"></div>
+    <label class="field"><span>App ID</span><input id="regId" type="text" maxlength="48" placeholder="stubs" spellcheck="false" autocomplete="off"></label>
+    <label class="field"><span>App folder URL</span><input id="regUrl" type="url" maxlength="500" placeholder="https://yourname.github.io/stubs/" autocomplete="off"></label>
+    <div class="row"><button type="button" class="smallbtn" id="regCheck">Check manifest</button><button type="button" class="smallbtn" id="regConfirm" hidden>Register app</button></div>
+    <p id="regPreview" class="hint"></p><div id="regMsg" class="msg" role="status"></div>
   </div>
   <div id="installRow" hidden>
     <button class="smallbtn" type="button" id="installBtn"><span data-icon="download"></span> Install as an app on this device</button>
@@ -214,12 +229,14 @@
 </div>
 
 <script src="js/helpers.js"></script>
+<script src="js/core-adapter.js"></script>
 <script src="js/icons.js"></script>
 <script src="js/widgets.js"></script>
 <script src="js/store.js"></script>
 <script src="js/clock.js"></script>
 <script src="js/display.js"></script>
 <script src="js/weather.js"></script>
+<script src="js/registry.js"></script>
 <script src="js/tiles.js"></script>
 <script src="js/settings.js"></script>
 <script src="js/summaries.js"></script>

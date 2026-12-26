@@ -137,6 +137,7 @@ function armButton(btn, label, armedText, action) {
 
 function renderApps() {
   endDrag();
+  if(app.store.storageOk&&!app.store.storageIssue)app.registry.pruneSelections(app.store.state.tiles);
   appsEl.replaceChildren();
   appsEl.classList.toggle('editing', app.store.editing);
   app.store.state.tiles.forEach((t, i) => appsEl.append(tileEl(t, i)));
@@ -196,12 +197,43 @@ function renderPreview() {
   const box = app.helpers.$('#tilePreview'), raw = app.helpers.$('#fData').value || '';
   const t = { id: editId || '__draft', name: app.helpers.str(app.helpers.$('#fName').value, 40) || 'App name', sub: app.helpers.str(app.helpers.$('#fSub').value, 60),
     icon: pickIcon, color: pickColor, art: pickArt, size: pickSize, data: app.store.cleanData(raw) };
-  const live = t.data ? app.summaries.liveEl(t) : null;
+  const localChoice=app.helpers.$('#fWidget').value;
+  const live = localChoice ? app.widgets.renderSummary({}, {text:'On-device widget',detail:'Preview only'}) : t.data ? app.summaries.liveEl(t) : null;
   const node = app.helpers.el('div', 'tile' + (live ? ' has-live' : ''));
   fillTile(node, t, live, 'link');
   box.dataset.size = effectiveSize(t, live);
   box.replaceChildren(node);
 }
+// Registry lookup never changes existing names, order, appearance or sync identity.
+function refreshRegistered(t){
+  const el=app.helpers.$('#fRegistered');el.replaceChildren();
+  const manual=app.helpers.el('option',null,'Enter address manually');manual.value='';el.append(manual);
+  for(const r of app.registry.entries()){const o=app.helpers.el('option',null,r.manifest.name);o.value=r.id;el.append(o);}
+  const r=app.registry.resolveTile(t);el.value=r?r.id:'';
+}
+function refreshWidgetPicker(t,preferred){
+  const r=app.registry.resolveTile(t),el=app.helpers.$('#fWidget'),old=preferred||null;
+  el.replaceChildren();const off=app.helpers.el('option',null,'Off (use normal live data)');off.value='';el.append(off);
+  if(r?.manifest.capabilities.localWidgets)for(const id of r.manifest.widgets){const o=app.helpers.el('option',null,id.replace(/-/g,' '));o.value=id;el.append(o);}
+  app.helpers.$('#fLocalRow').hidden=!r?.manifest.capabilities.localWidgets;
+  el.value=old&&r?.manifest.widgets.includes(old.widgetId)?old.widgetId:'';
+  app.helpers.$('#fPrivate').checked=!!(el.value&&old?.allowPrivate);
+  app.helpers.$('#fPrivateRow').hidden=!el.value;
+}
+function draftTile(){return {id:editId||'__draft',url:app.store.cleanUrl(app.helpers.$('#fUrl').value||'')};}
+app.helpers.$('#fRegistered').addEventListener('change',()=>{
+  const r=app.registry.entries().find(x=>x.id===app.helpers.$('#fRegistered').value);
+  if(!r)return; // manual choice leaves URL and other values in place
+  app.helpers.$('#fUrl').value=r.entry;
+  if(!editId){
+    if(!app.helpers.$('#fName').value)app.helpers.$('#fName').value=r.manifest.name;
+    if(!app.helpers.$('#fSub').value)app.helpers.$('#fSub').value=r.manifest.description.slice(0,60);
+    if(Object.hasOwn(app.icons.ICONS,r.manifest.icon))pickIcon=r.manifest.icon;
+  }
+  refreshWidgetPicker(draftTile(),app.registry.selection(draftTile()));syncPickers();
+});
+app.helpers.$('#fUrl').addEventListener('input',()=>{const t=draftTile();refreshRegistered(t);refreshWidgetPicker(t,app.registry.selection(t));});
+app.helpers.$('#fWidget').addEventListener('change',()=>{app.helpers.$('#fPrivate').checked=false;app.helpers.$('#fPrivateRow').hidden=!app.helpers.$('#fWidget').value;renderPreview();});
 function openTile(id) {
   if (!app.store.canEdit()) return;
   const t = id ? app.store.state.tiles.find(x => x.id === id) : null;
@@ -209,6 +241,7 @@ function openTile(id) {
   app.helpers.$('#tileTitle').textContent = t ? 'Edit app' : 'Add app';
   app.helpers.$('#fName').value = t ? t.name : ''; app.helpers.$('#fSub').value = t ? t.sub : ''; app.helpers.$('#fUrl').value = t ? t.url : '';
   app.helpers.$('#fData').value = t ? t.data : '';
+  refreshRegistered(t); refreshWidgetPicker(t,app.registry.selection(t));
   const summary = t && t.data ? app.summaries.summaryPresentation(t) : null;
   app.helpers.$('#fDataHint').textContent = summary ? [summary.text, summary.detail].filter(Boolean).join(' · ') : '';
   pickIcon = t ? t.icon : 'grid'; pickColor = t ? t.color : 'gold'; pickArt = t ? t.art : ''; pickSize = t ? t.size : ''; syncPickers(); app.helpers.$('#fOpen').value = t ? t.open : '';
@@ -229,10 +262,20 @@ app.helpers.$('#tileForm').addEventListener('submit', e => {
   const fields = { name, sub: app.helpers.str(app.helpers.$('#fSub').value, 60), url, icon: pickIcon, color: pickColor, data: liveData, art: pickArt, size: pickSize, open: ['', 'inside', 'tab'].includes(app.helpers.$('#fOpen').value) ? app.helpers.$('#fOpen').value : '' };
   const target = editId && app.store.state.tiles.find(x => x.id === editId);
   if (!target && app.store.state.tiles.length >= app.store.MAX_TILES) { app.helpers.$('#tileMsg').textContent = 'The dashboard supports up to 60 apps.'; return; }
+  let savedId=target?.id;
   app.store.mutateState(state => {
     if (target) { if (target.data !== fields.data) app.summaries.invalidateSum(target.id); Object.assign(target, fields); }
-    else { let id; do { id=app.helpers.uid(); } while(state.tiles.some(t=>t.id===id)); state.tiles.push({id,...fields}); }
-  }); app.summaries.persistSums(); renderApps(); tileDlg.close();
+    else { let id; do { id=app.helpers.uid(); } while(state.tiles.some(t=>t.id===id)); state.tiles.push({id,...fields}); savedId=id; }
+  }); 
+  const saved=app.store.state.tiles.find(t=>t.id===savedId);
+  if(saved&&app.store.storageOk){
+    const widgetId=app.helpers.$('#fWidget').value||'',privateAllowed=app.helpers.$('#fPrivate').checked;
+    if((widgetId||app.registry.selection(saved)||target)&&!app.registry.setSelection(saved,widgetId,privateAllowed)){
+      app.helpers.$('#tileMsg').textContent='Tile saved, but local widget preference could not be saved. Try again.';editId=savedId;renderApps();return;
+    }
+  }
+  if(!app.store.storageOk){app.helpers.$('#tileMsg').textContent='Could not save the tile on this device. Check browser storage.';editId=savedId;renderApps();return;}
+  app.summaries.persistSums(); renderApps(); tileDlg.close();
   app.summaries.refreshSummaries();
 });
 app.helpers.$('#tileCancel').addEventListener('click', () => tileDlg.close());
@@ -242,7 +285,7 @@ app.helpers.$('#tileDelete').addEventListener('click', () => {
   if (!app.store.canEdit()) { app.helpers.$('#tileMsg').textContent = app.store.storageIssue; return; }
   const b = app.helpers.$('#tileDelete');
   if (!deleteArmed) { deleteArmed = true; b.textContent = 'Tap again to delete'; b.classList.add('armed'); return; }
-  app.store.mutateState(state => { app.summaries.invalidateSum(editId); state.tiles = state.tiles.filter(x => x.id !== editId); }); app.summaries.persistSums(); renderApps(); tileDlg.close();
+  app.store.mutateState(state => { app.summaries.invalidateSum(editId); state.tiles = state.tiles.filter(x => x.id !== editId); }); app.registry.clearSelection(editId); app.summaries.persistSums(); renderApps(); tileDlg.close();
 });
 
 // Module API: shared functions and state only.

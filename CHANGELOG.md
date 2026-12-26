@@ -147,3 +147,12 @@ A real-device browser/PWA test and deployment are still required. Suggested chec
 Rollback: redeploy the original archive if needed (the original files have not been modified). Rollback restores the prior service-worker implementation, including its cache-cleanup bug; prefer reporting issues and fixing forward.
 
 Next release: Batch 1B — GitHub sync and conflict resolution.
+
+## INF-3 — MySpace integration upgrade (26 December 2026)
+- Pinned Dashboard Core 1.0.0 contract subset, generated classic adapter and deterministic build check.
+- Explicit same-origin app registry with manifest preview/approval, exact URL matching and manual tile fallback. Registry and consent are device-local and excluded from existing setup/sync/backup formats.
+- Local widget selector and private consent, schema validation, stale/deletion/invalid state handling and no extra persisted local snapshot cache.
+- Viewer v1 ready handshake, active-frame/session/origin checks, limited retries, focus return and scoped legacy close/safe-area fallback.
+- New v13 complete-release offline shell; no background writes mixing shell versions; existing legacy summary files still uncached.
+- Added 8 INF-3 regression tests and updated service-worker tests for the new release policy. 94 tests passed in simulated browser environment; actual browser and live app verification deferred.
+- Existing application source repositories and all saved data remain unchanged until this patch is manually deployed; no Stubs/Money Map modifications. No actual widget data appears until INF-4 producers are implemented and explicitly enabled.

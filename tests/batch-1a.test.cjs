@@ -163,28 +163,28 @@ test('fetch timeout is bounded and HTTP status is preserved',async()=>{
 });
 function worker(scope='https://example.test/dashboard/'){
   const handlers={},deleted=[],added=[],writes=[];
-  const shellCache={addAll:async x=>added.push(...x),match:async()=>null,put:async(req,res)=>writes.push(req.url)};
-  const env={URL,Set,Promise,Response,self:{registration:{scope},location:{origin:'https://example.test'},addEventListener:(k,f)=>handlers[k]=f,skipWaiting:async()=>{},clients:{claim:async()=>{}}},caches:{keys:async()=>['myspace-v5','myspace-v7','myspace-v8','myspace-v9','myspace-v10','myspace-v11','myspace-v12','money-map-v4','stubs-v1','myspace-other'],delete:async k=>deleted.push(k),open:async()=>shellCache},fetch:async()=>({ok:true,clone(){return this;}})};
+  const shellCache={addAll:async x=>{assert.ok(x.every(r=>r.cache==='reload'));added.push(...x.map(r=>r.url));},match:async()=>null,put:async(req,res)=>writes.push(req.url)};
+  const env={URL,Set,Promise,Response,Request:class{constructor(url,options){this.url=url;this.cache=options.cache;}},self:{registration:{scope},location:{origin:'https://example.test'},addEventListener:(k,f)=>handlers[k]=f,skipWaiting:async()=>{},clients:{claim:async()=>{}}},caches:{keys:async()=>['myspace-v5','myspace-v7','myspace-v8','myspace-v9','myspace-v10','myspace-v11','myspace-v12','myspace-v13','money-map-v4','stubs-v1','myspace-other'],delete:async k=>deleted.push(k),open:async()=>shellCache},fetch:async()=>({ok:true,clone(){return this;}})};
   vm.runInNewContext(fs.readFileSync(path.join(root,'sw.js'),'utf8'),env);
   return {handlers,deleted,added,writes,env,shellCache};
 }
 test('service worker only deletes old MySpace caches',async()=>{
   const w=worker(),pending=[];w.handlers.activate({waitUntil:p=>pending.push(p)});await Promise.all(pending);
-  assert.deepEqual(w.deleted.sort(),['myspace-v10','myspace-v11','myspace-v5','myspace-v7','myspace-v8','myspace-v9']);
+  assert.deepEqual(w.deleted.sort(),['myspace-v10','myspace-v11','myspace-v12','myspace-v5','myspace-v7','myspace-v8','myspace-v9']);
   w.handlers.install({waitUntil:p=>pending.push(p)});await Promise.all(pending);assert.ok(w.added.includes('./myspace-summary.js'));
   for(const asset of w.added)if(asset!=='./')assert.ok(fs.existsSync(path.join(root,asset)),asset);
 });
 test('service worker does not intercept JSON, sibling apps or unrelated root paths',async()=>{
-  const w=worker('https://example.test/');let intercepted=0;const event=url=>({request:{url,method:'GET'},respondWith:()=>intercepted++,waitUntil(){}});
+  const w=worker('https://example.test/');let intercepted=0;const event=url=>({request:{url,method:'GET',headers:new Headers()},respondWith:()=>intercepted++,waitUntil(){}});
   for(const url of ['https://example.test/finance/','https://example.test/stubs/index.html','https://example.test/sample-finance.json','https://other.test/index.html'])w.handlers.fetch(event(url));
   assert.equal(intercepted,0);
-  const responses=[],pending=[];w.handlers.fetch({request:{url:'https://example.test/index.html',method:'GET'},respondWith:p=>responses.push(p),waitUntil:p=>pending.push(p)});
-  assert.equal(responses.length,1);await Promise.all([...responses,...pending]);assert.deepEqual(w.writes,['https://example.test/index.html']);
+  const responses=[],pending=[];w.handlers.fetch({request:{url:'https://example.test/index.html',method:'GET',headers:new Headers()},respondWith:p=>responses.push(p),waitUntil:p=>pending.push(p)});
+  assert.equal(responses.length,1);await Promise.all([...responses,...pending]);assert.deepEqual(w.writes,[]); // versioned shell is not overwritten by newer files
 });
 test('service worker serves cached shell when offline and tolerates cache write failure',async()=>{
   const w=worker(),cached={ok:true,body:'offline shell'},res=[],wait=[];
   w.env.fetch=async()=>{throw new Error('offline')};w.shellCache.match=async()=>cached;
-  const e={request:{url:'https://example.test/dashboard/index.html',method:'GET',mode:'navigate'},respondWith:p=>res.push(p),waitUntil:p=>wait.push(p)};
+  const e={request:{url:'https://example.test/dashboard/index.html',method:'GET',headers:new Headers(),mode:'navigate'},respondWith:p=>res.push(p),waitUntil:p=>wait.push(p)};
   w.handlers.fetch(e);assert.equal(await res[0],cached);await Promise.all(wait);
   w.shellCache.match=async()=>null;w.shellCache.put=async()=>{throw new Error('quota')};
   const network={ok:true,clone(){return this;}};w.env.fetch=async()=>network;w.handlers.fetch(e);assert.equal(await res[1],network);await Promise.all(wait);
